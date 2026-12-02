@@ -480,8 +480,8 @@
                         </div>
                     @else
                         @php
-                            $showActionColumn = (in_array($role, ['admin', 'principal'], true) && in_array($section, ['siswa', 'keluarga', 'pengguna', 'guru', 'kelas', 'tarif', 'diskon-siswa', 'tagihan', 'tabungan', 'absensi', 'pembelajaran', 'tugas', 'perkembangan', 'rapor', 'kegiatan'], true))
-                                || ($role === 'teacher' && in_array($section, ['pembelajaran', 'tugas', 'perkembangan', 'rapor', 'kegiatan'], true));
+                            $showActionColumn = (in_array($role, ['admin', 'principal'], true) && in_array($section, ['siswa', 'keluarga', 'pengguna', 'guru', 'kelas', 'tarif', 'diskon-siswa', 'tagihan', 'pembayaran', 'tabungan', 'pendaftaran', 'absensi', 'pembelajaran', 'tugas', 'nilai', 'perkembangan', 'rapor', 'kegiatan'], true))
+                                || ($role === 'teacher' && in_array($section, ['absensi', 'pembelajaran', 'tugas', 'nilai', 'perkembangan', 'rapor', 'kegiatan'], true));
                         @endphp
                         <div class="database-table-wrap">
                             <table class="database-table">
@@ -644,6 +644,24 @@
                                                         @endif
                                                     @elseif ($section === 'guru')
                                                         <div class="database-row-actions">
+                                                            <details class="database-row-editor">
+                                                                <summary class="database-icon-button" aria-label="Edit guru {{ data_get($record, 'nama_dengan_gelar') }}" title="Edit data guru">
+                                                                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
+                                                                </summary>
+                                                                <form method="POST" action="{{ route('database.teacher.update', ['teacher' => data_get($record, 'id_guru')]) }}" class="database-row-editor-form">
+                                                                    @csrf
+                                                                    @method('PATCH')
+                                                                    <label>Nama lengkap<input name="nama_lengkap" value="{{ data_get($record, 'nama_lengkap') }}" maxlength="100" required></label>
+                                                                    <label>Gelar belakang<input name="gelar_belakang" value="{{ data_get($record, 'gelar_belakang') }}" maxlength="50" placeholder="Contoh: S.Pd"></label>
+                                                                    <label>Jabatan<input name="jabatan" value="{{ data_get($record, 'jabatan') }}" maxlength="30"></label>
+                                                                    <label>Nomor HP<input name="no_hp" value="{{ data_get($record, 'no_hp') }}" maxlength="16" inputmode="tel"></label>
+                                                                    <label>Status<select name="status" required>
+                                                                        <option value="Aktif" @selected(data_get($record, 'status') === 'Aktif')>Aktif</option>
+                                                                        <option value="Nonaktif" @selected(data_get($record, 'status') === 'Nonaktif')>Nonaktif</option>
+                                                                    </select></label>
+                                                                    <button class="database-button database-button-secondary" type="submit">Simpan perubahan</button>
+                                                                </form>
+                                                            </details>
                                                             <form method="POST" action="{{ route('database.teacher.destroy', ['teacher' => data_get($record, 'id_guru')]) }}" data-confirm="Hapus data guru {{ data_get($record, 'nama_dengan_gelar') }}? Data yang masih memiliki riwayat kelas/rapor akan ditolak.">
                                                                 @csrf
                                                                 @method('DELETE')
@@ -702,6 +720,23 @@
                                                         </div>
                                                     @elseif ($section === 'diskon-siswa')
                                                         <div class="database-row-actions">
+                                                            @if (($actions['discounts'] ?? collect())->isNotEmpty())
+                                                                <details class="database-row-editor">
+                                                                    <summary class="database-icon-button" aria-label="Edit diskon {{ data_get($record, 'nama_lengkap') }}" title="Ubah kategori diskon">
+                                                                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
+                                                                    </summary>
+                                                                    <form method="POST" action="{{ route('database.student-discount.assign') }}" class="database-row-editor-form">
+                                                                        @csrf
+                                                                        <input type="hidden" name="id_rombel" value="{{ data_get($record, 'id_rombel') }}">
+                                                                        <label>Kategori diskon<select name="id_diskon" required>
+                                                                            @foreach ($actions['discounts'] as $discOpt)
+                                                                                <option value="{{ $discOpt->id_diskon }}" @selected(data_get($record, 'diskon') === $discOpt->nama)>{{ $discOpt->nama }}</option>
+                                                                            @endforeach
+                                                                        </select></label>
+                                                                        <button class="database-button database-button-secondary" type="submit">Simpan diskon</button>
+                                                                    </form>
+                                                                </details>
+                                                            @endif
                                                             <form method="POST" action="{{ route('database.student-discount.remove', ['roster' => data_get($record, 'id_rombel')]) }}" data-confirm="Cabut diskon {{ data_get($record, 'diskon') }} dari siswa {{ data_get($record, 'nama_lengkap') }}?">
                                                                 @csrf
                                                                 @method('DELETE')
@@ -756,6 +791,21 @@
                                                         </div>
                                                     @elseif ($section === 'tabungan')
                                                         <div class="database-row-actions">
+                                                            <details class="database-row-editor">
+                                                                <summary class="database-icon-button" aria-label="Edit tabungan {{ data_get($record, 'nama_lengkap') }}" title="Edit transaksi tabungan">
+                                                                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
+                                                                </summary>
+                                                                <form method="POST" action="{{ route('database.savings.update', ['transaction' => data_get($record, 'id_transaksi')]) }}" class="database-row-editor-form">
+                                                                    @csrf
+                                                                    @method('PATCH')
+                                                                    <label>Metode<select name="metode" required>
+                                                                        <option value="Tunai" @selected(data_get($record, 'metode') === 'Tunai')>Tunai</option>
+                                                                        <option value="Transfer" @selected(data_get($record, 'metode') === 'Transfer')>Transfer</option>
+                                                                    </select></label>
+                                                                    <label>Keterangan<input name="keterangan" value="{{ data_get($record, 'keterangan') }}" maxlength="255"></label>
+                                                                    <button class="database-button database-button-secondary" type="submit">Simpan perubahan</button>
+                                                                </form>
+                                                            </details>
                                                             <form method="POST" action="{{ route('database.savings.destroy', ['transaction' => data_get($record, 'id_transaksi')]) }}" data-confirm="Hapus transaksi tabungan {{ data_get($record, 'jenis') }} Rp {{ number_format((float) data_get($record, 'jumlah'), 0, ',', '.') }} untuk {{ data_get($record, 'nama_lengkap') }}?">
                                                                 @csrf
                                                                 @method('DELETE')
@@ -763,6 +813,69 @@
                                                                     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>
                                                                 </button>
                                                             </form>
+                                                        </div>
+                                                    @elseif ($section === 'pembayaran' && data_get($record, 'id_pembayaran'))
+                                                        <div class="database-row-actions">
+                                                            <details class="database-row-editor">
+                                                                <summary class="database-icon-button" aria-label="Edit pembayaran {{ data_get($record, 'no_kuitansi') }}" title="Edit pembayaran">
+                                                                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
+                                                                </summary>
+                                                                <form method="POST" action="{{ route('database.payment.update', ['payment' => data_get($record, 'id_pembayaran')]) }}" class="database-row-editor-form">
+                                                                    @csrf
+                                                                    @method('PATCH')
+                                                                    <label>Metode<select name="metode" required>
+                                                                        @foreach (['Tunai', 'Transfer', 'QRIS'] as $metodeOpt)
+                                                                            <option value="{{ $metodeOpt }}" @selected(data_get($record, 'metode') === $metodeOpt)>{{ $metodeOpt }}</option>
+                                                                        @endforeach
+                                                                    </select></label>
+                                                                    <label>Catatan<textarea name="catatan" rows="2" maxlength="500">{{ data_get($record, 'catatan') }}</textarea></label>
+                                                                    <button class="database-button database-button-secondary" type="submit">Simpan perubahan</button>
+                                                                </form>
+                                                            </details>
+                                                        </div>
+                                                    @elseif ($section === 'pendaftaran' && data_get($record, 'id_pendaftaran'))
+                                                        <div class="database-row-actions">
+                                                            <details class="database-row-editor">
+                                                                <summary class="database-icon-button" aria-label="Edit pendaftaran {{ data_get($record, 'nama_lengkap') }}" title="Edit pendaftaran">
+                                                                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
+                                                                </summary>
+                                                                <form method="POST" action="{{ route('database.registration.update', ['registration' => data_get($record, 'id_pendaftaran')]) }}" class="database-row-editor-form">
+                                                                    @csrf
+                                                                    @method('PATCH')
+                                                                    <label>Nama calon siswa<input name="nama_calon" value="{{ data_get($record, 'nama_lengkap') ?? data_get($record, 'nama_calon') }}" maxlength="100" required></label>
+                                                                    <label>Kelompok tujuan<select name="kelompok_tujuan" required>
+                                                                        @foreach (['KB', 'TK A', 'TK B'] as $kelOpt)
+                                                                            <option value="{{ $kelOpt }}" @selected(data_get($record, 'kelompok_tujuan') === $kelOpt)>{{ $kelOpt }}</option>
+                                                                        @endforeach
+                                                                    </select></label>
+                                                                    <label>Catatan verifikasi<input name="catatan_verifikasi" value="{{ data_get($record, 'catatan_verifikasi') }}" maxlength="500" placeholder="Opsional"></label>
+                                                                    <button class="database-button database-button-secondary" type="submit">Simpan perubahan</button>
+                                                                </form>
+                                                            </details>
+                                                        </div>
+                                                    @elseif ($section === 'nilai' && data_get($record, 'id_rombel') && data_get($record, 'id_indikator'))
+                                                        <div class="database-row-actions">
+                                                            <details class="database-row-editor">
+                                                                <summary class="database-icon-button" aria-label="Edit nilai Iqro' {{ data_get($record, 'nama_lengkap') }}" title="Edit nilai Iqro'">
+                                                                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
+                                                                </summary>
+                                                                <form method="POST" action="{{ route('database.iqro.store') }}" class="database-row-editor-form">
+                                                                    @csrf
+                                                                    <input type="hidden" name="id_rombel" value="{{ data_get($record, 'id_rombel') }}">
+                                                                    <input type="hidden" name="id_indikator" value="{{ data_get($record, 'id_indikator') }}">
+                                                                    <label>Semester<select name="semester" required>
+                                                                        <option value="Ganjil">Ganjil (Smt 1: {{ data_get($record, 'semester_1') ?: '—' }})</option>
+                                                                        <option value="Genap">Genap (Smt 2: {{ data_get($record, 'semester_2') ?: '—' }})</option>
+                                                                    </select></label>
+                                                                    <label>Nilai Iqro'<select name="nilai" required>
+                                                                        @foreach (['BB', 'MB', 'BSH', 'BSB'] as $skalaOpt)
+                                                                            <option value="{{ $skalaOpt }}" @selected((data_get($record, 'semester_1') ?: data_get($record, 'semester_2')) === $skalaOpt)>{{ $skalaOpt }}</option>
+                                                                        @endforeach
+                                                                    </select></label>
+                                                                    <label>Catatan<input name="catatan" maxlength="255" placeholder="Opsional"></label>
+                                                                    <button class="database-button database-button-secondary" type="submit">Simpan nilai</button>
+                                                                </form>
+                                                            </details>
                                                         </div>
                                                     @elseif ($section === 'pembelajaran')
                                                         <div class="database-row-actions">

@@ -562,6 +562,44 @@ class SchoolFeatureController extends Controller
         return back()->with('status', 'Akun pengguna berhasil dihapus.');
     }
 
+    public function updateRegistration(Request $request, int $registrationId): RedirectResponse
+    {
+        $this->userFor(['admin', 'principal']);
+        $registration = DB::table('pendaftaran')->where('id_pendaftaran', $registrationId)->first();
+        abort_unless($registration !== null, 404);
+
+        $data = $request->validate([
+            'nama_calon' => ['nullable', 'string', 'max:100'],
+            'kelompok_tujuan' => ['required', Rule::in(['KB', 'TK A', 'TK B'])],
+            'catatan_verifikasi' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $payload = [
+            'kelompok_tujuan' => $data['kelompok_tujuan'],
+        ];
+        if (! empty($data['nama_calon']) && Schema::hasColumn('pendaftaran', 'nama_calon')) {
+            $payload['nama_calon'] = $data['nama_calon'];
+        }
+        if (Schema::hasColumn('pendaftaran', 'catatan_verifikasi')) {
+            $payload['catatan_verifikasi'] = $data['catatan_verifikasi'] ?? null;
+        } elseif (Schema::hasColumn('pendaftaran', 'catatan')) {
+            $payload['catatan'] = $data['catatan_verifikasi'] ?? null;
+        }
+        if (Schema::hasColumn('pendaftaran', 'updated_at')) {
+            $payload['updated_at'] = now();
+        }
+
+        DB::table('pendaftaran')->where('id_pendaftaran', $registrationId)->update($payload);
+
+        if (! empty($data['nama_calon']) && ! empty($registration->id_siswa) && Schema::hasTable('siswa')) {
+            DB::table('siswa')
+                ->where('id_siswa', $registration->id_siswa)
+                ->update(['nama_lengkap' => $data['nama_calon']]);
+        }
+
+        return back()->with('status', 'Data pendaftaran berhasil diperbarui.');
+    }
+
     public function reviewRegistration(Request $request, int $registrationId): RedirectResponse
     {
         $user = $this->userFor(['admin']);
@@ -2186,6 +2224,30 @@ class SchoolFeatureController extends Controller
             ->with('status', 'Rekening pembayaran berhasil diperbarui.');
     }
 
+    public function updatePayment(Request $request, int $paymentId): RedirectResponse
+    {
+        $this->userFor(['admin', 'principal']);
+        $payment = DB::table('pembayaran')->where('id_pembayaran', $paymentId)->first();
+        abort_unless($payment !== null, 404);
+
+        $data = $request->validate([
+            'metode' => ['required', Rule::in(['Tunai', 'Transfer', 'QRIS'])],
+            'catatan' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $payload = [
+            'metode' => $data['metode'],
+            'catatan' => $data['catatan'] ?? null,
+        ];
+        if (Schema::hasColumn('pembayaran', 'updated_at')) {
+            $payload['updated_at'] = now();
+        }
+
+        DB::table('pembayaran')->where('id_pembayaran', $paymentId)->update($payload);
+
+        return back()->with('status', 'Data pembayaran berhasil diperbarui.');
+    }
+
     public function reviewPayment(Request $request, int $paymentId): RedirectResponse
     {
         $user = $this->userFor(['admin']);
@@ -2359,6 +2421,30 @@ class SchoolFeatureController extends Controller
         });
 
         return back()->with('status', 'Transaksi tabungan berhasil dicatat.');
+    }
+
+    public function updateSavings(Request $request, int $transactionId): RedirectResponse
+    {
+        $this->userFor(['admin', 'principal']);
+        $transaction = DB::table('transaksi_tabungan')->where('id_transaksi', $transactionId)->first();
+        abort_unless($transaction !== null, 404);
+
+        $data = $request->validate([
+            'metode' => ['required', Rule::in(['Tunai', 'Transfer'])],
+            'keterangan' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $payload = [
+            'metode' => $data['metode'],
+            'keterangan' => $data['keterangan'] ?? null,
+        ];
+        if (Schema::hasColumn('transaksi_tabungan', 'updated_at')) {
+            $payload['updated_at'] = now();
+        }
+
+        DB::table('transaksi_tabungan')->where('id_transaksi', $transactionId)->update($payload);
+
+        return back()->with('status', 'Data transaksi tabungan berhasil diperbarui.');
     }
 
     public function destroySavings(int $transactionId): RedirectResponse
@@ -2948,15 +3034,16 @@ class SchoolFeatureController extends Controller
 
     public function updateTeacher(Request $request, int $teacherId): RedirectResponse
     {
-        $this->userFor(['admin']);
-        abort_unless(DB::table('guru')->where('id_guru', $teacherId)->exists(), 404);
+        $this->userFor(['admin', 'principal']);
+        $existing = DB::table('guru')->where('id_guru', $teacherId)->first();
+        abort_unless($existing !== null, 404);
 
         $data = $request->validate([
             'nama_lengkap' => ['required', 'string', 'max:100'],
             'gelar_belakang' => ['nullable', 'string', 'max:50'],
             'nuptk' => ['nullable', 'string', 'max:16', Rule::unique('guru', 'nuptk')->ignore($teacherId, 'id_guru')],
             'nik' => ['nullable', 'digits:16', Rule::unique('guru', 'nik')->ignore($teacherId, 'id_guru')],
-            'jenis_kelamin' => ['required', Rule::in(['Laki-Laki', 'Perempuan'])],
+            'jenis_kelamin' => ['sometimes', 'required', Rule::in(['Laki-Laki', 'Perempuan'])],
             'no_hp' => ['nullable', 'string', 'max:16'],
             'pendidikan' => ['nullable', 'string', 'max:30'],
             'jabatan' => ['nullable', 'string', 'max:30'],
@@ -2967,16 +3054,16 @@ class SchoolFeatureController extends Controller
 
         DB::table('guru')->where('id_guru', $teacherId)->update([
             'nama_lengkap' => $data['nama_lengkap'],
-            'gelar_belakang' => $data['gelar_belakang'] ?? null,
-            'nuptk' => $data['nuptk'] ?? null,
-            'nik' => $data['nik'] ?? null,
-            'jenis_kelamin' => $data['jenis_kelamin'],
-            'no_hp' => $data['no_hp'] ?? null,
-            'pendidikan' => $data['pendidikan'] ?? null,
-            'jabatan' => $data['jabatan'] ?? 'Guru',
-            'alamat' => $data['alamat'] ?? null,
+            'gelar_belakang' => array_key_exists('gelar_belakang', $data) ? ($data['gelar_belakang'] ?? null) : ($existing->gelar_belakang ?? null),
+            'nuptk' => array_key_exists('nuptk', $data) ? ($data['nuptk'] ?? null) : ($existing->nuptk ?? null),
+            'nik' => array_key_exists('nik', $data) ? ($data['nik'] ?? null) : ($existing->nik ?? null),
+            'jenis_kelamin' => $data['jenis_kelamin'] ?? ($existing->jenis_kelamin ?? 'Perempuan'),
+            'no_hp' => array_key_exists('no_hp', $data) ? ($data['no_hp'] ?? null) : ($existing->no_hp ?? null),
+            'pendidikan' => array_key_exists('pendidikan', $data) ? ($data['pendidikan'] ?? null) : ($existing->pendidikan ?? null),
+            'jabatan' => $data['jabatan'] ?? ($existing->jabatan ?? 'Guru'),
+            'alamat' => array_key_exists('alamat', $data) ? ($data['alamat'] ?? null) : ($existing->alamat ?? null),
             'status' => $data['status'],
-            'id_user' => ($data['id_user'] ?? null) ?: null,
+            'id_user' => array_key_exists('id_user', $data) ? (($data['id_user'] ?? null) ?: null) : ($existing->id_user ?? null),
             'updated_at' => now(),
         ]);
 

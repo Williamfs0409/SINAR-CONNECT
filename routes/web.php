@@ -136,6 +136,8 @@ Route::middleware(['auth', EnsurePasswordChange::class, SetAuditUserContext::cla
         ->name('database.discount.store');
     Route::post('/dashboard/pendaftaran/{registration}/status', [SchoolFeatureController::class, 'reviewRegistration'])
         ->name('database.registration.review');
+    Route::patch('/dashboard/pendaftaran/{registration}', [SchoolFeatureController::class, 'updateRegistration'])
+        ->name('database.registration.update');
     Route::patch('/dashboard/pendaftaran/pengaturan', [SchoolFeatureController::class, 'updateRegistrationStatus'])
         ->name('database.registration.settings.update');
     Route::post('/dashboard/pendaftaran/{registration}/dokumen', [SchoolFeatureController::class, 'uploadRegistrationDocuments'])
@@ -212,12 +214,16 @@ Route::middleware(['auth', EnsurePasswordChange::class, SetAuditUserContext::cla
         ->name('database.payment-settings.update');
     Route::patch('/dashboard/pembayaran/{payment}/verifikasi', [SchoolFeatureController::class, 'reviewPayment'])
         ->name('database.payment.review');
+    Route::patch('/dashboard/pembayaran/{payment}', [SchoolFeatureController::class, 'updatePayment'])
+        ->name('database.payment.update');
     Route::patch('/dashboard/pembayaran/{payment}/batalkan', [SchoolFeatureController::class, 'cancelPayment'])
         ->name('database.payment.cancel');
     Route::get('/dashboard/pembayaran/{payment}/bukti', [SchoolFeatureController::class, 'paymentProof'])
         ->name('database.payment.proof');
     Route::post('/dashboard/tabungan', [SchoolFeatureController::class, 'storeSavings'])
         ->name('database.savings.store');
+    Route::patch('/dashboard/tabungan/{transaction}', [SchoolFeatureController::class, 'updateSavings'])
+        ->name('database.savings.update');
     Route::delete('/dashboard/tabungan/{transaction}', [SchoolFeatureController::class, 'destroySavings'])
         ->name('database.savings.destroy');
     Route::post('/dashboard/pembayaran/tabungan', [SchoolFeatureController::class, 'storeParentSavingsTransfer'])

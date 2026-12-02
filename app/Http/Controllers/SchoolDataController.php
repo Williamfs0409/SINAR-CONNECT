@@ -93,6 +93,7 @@ class SchoolDataController extends Controller
             'title' => 'Pendaftaran',
             'description' => 'Status pendaftaran dan kelengkapan dokumen.',
             'view' => 'v_pendaftaran_detail',
+            'key' => 'id_pendaftaran',
             'columns' => [
                 'no_pendaftaran' => 'Nomor pendaftaran',
                 'nama_lengkap' => 'Nama siswa',
@@ -1879,9 +1880,15 @@ class SchoolDataController extends Controller
             'vr.semester',
             'vr.status',
             'vr.tanggal_rapor',
+            'vr.tinggi_badan',
+            'vr.berat_badan',
             'vr.sakit',
             'vr.izin',
             'vr.tanpa_keterangan',
+            'vr.narasi_agama_budi_pekerti',
+            'vr.narasi_jati_diri',
+            'vr.narasi_literasi_steam',
+            'vr.narasi_p5',
         ];
 
         $query = DB::table('v_rapor_lengkap as vr')->select($columns);
@@ -1916,15 +1923,26 @@ class SchoolDataController extends Controller
             ? "GROUP_CONCAT(kl.nama_kelas || ' · ' || kl.kelompok || ' (' || gk.peran || ')', ', ')"
             : "GROUP_CONCAT(CONCAT(kl.nama_kelas, ' · ', kl.kelompok, ' (', gk.peran, ')') ORDER BY kl.kelompok, kl.nama_kelas SEPARATOR ', ')";
 
+        $teacherSelect = [
+            'vg.id_guru',
+            'vg.nama_dengan_gelar',
+            'vg.nama_lengkap',
+            'vg.jabatan',
+            'vg.status',
+            'vg.email',
+        ];
+        if (Schema::hasTable('guru')) {
+            if (Schema::hasColumn('guru', 'gelar_belakang')) {
+                $teacherSelect[] = 'g.gelar_belakang';
+            }
+            if (Schema::hasColumn('guru', 'no_hp')) {
+                $teacherSelect[] = 'g.no_hp';
+            }
+        }
+
         return DB::table('v_guru_lengkap as vg')
-            ->select([
-                'vg.id_guru',
-                'vg.nama_dengan_gelar',
-                'vg.nama_lengkap',
-                'vg.jabatan',
-                'vg.status',
-                'vg.email',
-            ])
+            ->when(Schema::hasTable('guru'), fn (Builder $q) => $q->leftJoin('guru as g', 'g.id_guru', '=', 'vg.id_guru'))
+            ->select($teacherSelect)
             ->selectSub(
                 DB::table('guru_kelas as gk')
                     ->join('kelas as kl', 'kl.id_kelas', '=', 'gk.id_kelas')
@@ -2117,15 +2135,30 @@ class SchoolDataController extends Controller
 
     private function iqroQuery(array $scope, string $role): Builder
     {
+        $iqroSelect = [
+            'i.id_rombel',
+            's.nama_lengkap',
+            'i.kategori',
+            'i.indikator',
+            'i.semester_1',
+            'i.semester_2',
+        ];
+        if (Schema::hasColumn('v_rapor_iqro', 'id_indikator')) {
+            $iqroSelect[] = 'i.id_indikator';
+        } elseif (Schema::hasTable('indikator_iqro')) {
+            $iqroSelect[] = 'ind.id_indikator';
+        }
+
         $query = DB::table('v_rapor_iqro as i')
             ->join('siswa as s', 's.id_siswa', '=', 'i.id_siswa')
-            ->select([
-                's.nama_lengkap',
-                'i.kategori',
-                'i.indikator',
-                'i.semester_1',
-                'i.semester_2',
-            ]);
+            ->when(
+                ! Schema::hasColumn('v_rapor_iqro', 'id_indikator') && Schema::hasTable('indikator_iqro'),
+                fn (Builder $q) => $q->leftJoin('indikator_iqro as ind', function ($join): void {
+                    $join->on('ind.nama', '=', 'i.indikator')
+                        ->on('ind.kategori', '=', 'i.kategori');
+                })
+            )
+            ->select($iqroSelect);
 
         if ($role === 'teacher') {
             $query->whereIn('i.id_rombel', $scope['rosterIds']);
