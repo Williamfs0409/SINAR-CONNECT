@@ -63,6 +63,9 @@ Route::get('/dashboard', [DashboardController::class, 'show'])
 Route::get('/dashboard/cari-global', [SchoolDataController::class, 'globalSearch'])
     ->middleware(['auth', EnsurePasswordChange::class])
     ->name('dashboard.global-search');
+Route::get('/dashboard/orang-tua/grafik-perkembangan', [SchoolDataController::class, 'parentProgressCharts'])
+    ->middleware(['auth', EnsurePasswordChange::class])
+    ->name('dashboard.parent-progress-charts');
 Route::get('/dashboard/{section}', [DashboardController::class, 'show'])
     ->where('section', '[a-z-]+')
     ->middleware(EnsurePasswordChange::class)
@@ -177,6 +180,10 @@ Route::middleware(['auth', EnsurePasswordChange::class, SetAuditUserContext::cla
         ->name('database.report.reflection');
     Route::post('/dashboard/portofolio', [SchoolFeatureController::class, 'storePortfolio'])
         ->name('database.portfolio.store');
+    Route::post('/dashboard/perkembangan/grafik', [SchoolFeatureController::class, 'storeProgressMetric'])
+        ->name('database.progress-metric.store');
+    Route::delete('/dashboard/perkembangan/grafik/{entry}', [SchoolFeatureController::class, 'destroyProgressMetric'])
+        ->name('database.progress-metric.destroy');
     Route::patch('/dashboard/portofolio/{portfolio}', [SchoolFeatureController::class, 'updatePortfolio'])
         ->name('database.portfolio.update');
     Route::delete('/dashboard/portofolio/{portfolio}', [SchoolFeatureController::class, 'destroyPortfolio'])

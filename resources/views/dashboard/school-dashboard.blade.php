@@ -200,7 +200,7 @@
                             ['section' => 'absensi', 'icon' => 'H', 'title' => 'Kehadiran', 'description' => 'Catat kehadiran kelas'],
                             ['section' => 'pembelajaran', 'icon' => 'P', 'title' => 'Rencana Pembelajaran', 'description' => 'Kelola rencana mengajar'],
                             ['section' => 'tugas', 'icon' => 'T', 'title' => 'Tugas', 'description' => 'Buat dan nilai tugas kelas'],
-                            ['section' => 'nilai', 'icon' => 'N', 'title' => 'Nilai Iqro', 'description' => 'Catat capaian belajar siswa'],
+                            ['section' => 'nilai', 'icon' => 'N', 'title' => 'Nilai Iqro\'', 'description' => 'Catat capaian belajar siswa'],
                         ],
                         'parent' => [
                             ['section' => 'perkembangan', 'icon' => 'P', 'title' => 'Perkembangan Anak', 'description' => 'Lihat catatan dan dokumentasi'],
@@ -270,6 +270,101 @@
                     @endforeach
                 </section>
 
+                @if ($role === 'parent' && $hasLinkedStudents && ! empty($actions['parentProgressCharts']['children']))
+                    <section
+                        class="parent-progress-charts"
+                        aria-label="Grafik perkembangan peserta didik"
+                        data-parent-progress-charts
+                        data-charts-url="{{ route('dashboard.parent-progress-charts') }}"
+                        data-initial-charts='@json($actions['parentProgressCharts'])'
+                    >
+                        <div class="parent-charts-header">
+                            <div>
+                                <div class="parent-charts-title-row">
+                                    <h2>Grafik Perkembangan Peserta Didik</h2>
+                                    <span class="parent-live-pill" data-charts-live-status>
+                                        <span class="parent-live-dot" aria-hidden="true"></span>
+                                        Real-time · <span data-charts-updated-at>{{ $actions['parentProgressCharts']['updatedAt'] ?? now('Asia/Jakarta')->format('H:i:s') }}</span>
+                                    </span>
+                                </div>
+                                <p>Pantau tren kehadiran, capaian Nilai Iqro', serta progres tugas dan portofolio anak secara langsung.</p>
+                            </div>
+                            <div class="parent-charts-controls">
+                                @if (count($actions['parentProgressCharts']['children']) > 1)
+                                    <label class="parent-charts-child-picker">
+                                        <span>Pilih anak</span>
+                                        <select data-charts-child-select>
+                                            @foreach ($actions['parentProgressCharts']['children'] as $idx => $childChart)
+                                                <option value="{{ $idx }}">{{ $childChart['nama_lengkap'] }} ({{ $childChart['nama_kelas'] }})</option>
+                                            @endforeach
+                                        </select>
+                                    </label>
+                                @endif
+                                <button type="button" class="database-button database-button-secondary" data-charts-refresh>Perbarui</button>
+                            </div>
+                        </div>
+
+                        <div class="parent-text-stats" data-parent-text-stats aria-live="polite">
+                            <div class="parent-text-stats-head">
+                                <h3>Statistik Perkembangan Siswa (Ringkasan Teks)</h3>
+                                <span class="parent-text-stats-badge" data-text-stats-status>Memuat ringkasan...</span>
+                            </div>
+                            <p class="parent-text-stats-summary" data-text-stats-summary></p>
+                            <ul class="parent-text-stats-list" data-text-stats-list></ul>
+                        </div>
+
+                        <div class="parent-charts-grid">
+                            <article class="parent-chart-card parent-chart-card-wide">
+                                <div class="parent-chart-card-head">
+                                    <div>
+                                        <h3>Grafik Perkembangan Aspek Anak (Skor 0–100)</h3>
+                                        <small data-chart-aspects-subtitle>Nilai Agama &amp; Budi Pekerti · Jati Diri · Literasi &amp; STEAM · Motorik &amp; Sosial</small>
+                                    </div>
+                                    <a href="{{ route('dashboard.feature', ['section' => 'perkembangan']) }}">Portofolio →</a>
+                                </div>
+                                <div class="parent-chart-canvas" data-chart-aspects></div>
+                                <div class="parent-chart-footnote" data-chart-aspects-note hidden></div>
+                            </article>
+
+                            <article class="parent-chart-card">
+                                <div class="parent-chart-card-head">
+                                    <div>
+                                        <h3>Tren Kehadiran (6 Bulan)</h3>
+                                        <small data-chart-attendance-subtitle>Persentase kehadiran bulanan</small>
+                                    </div>
+                                    <a href="{{ route('dashboard.feature', ['section' => 'absensi']) }}">Detail →</a>
+                                </div>
+                                <div class="parent-chart-canvas" data-chart-attendance></div>
+                                <div class="parent-chart-legend" data-chart-attendance-legend></div>
+                            </article>
+
+                            <article class="parent-chart-card">
+                                <div class="parent-chart-card-head">
+                                    <div>
+                                        <h3>Capaian Nilai Iqro'</h3>
+                                        <small data-chart-iqro-subtitle>Distribusi skala BB · MB · BSH · BSB</small>
+                                    </div>
+                                    <a href="{{ route('dashboard.feature', ['section' => 'nilai']) }}">Detail →</a>
+                                </div>
+                                <div class="parent-chart-canvas" data-chart-iqro></div>
+                                <div class="parent-chart-legend" data-chart-iqro-legend></div>
+                            </article>
+
+                            <article class="parent-chart-card">
+                                <div class="parent-chart-card-head">
+                                    <div>
+                                        <h3>Progres Tugas &amp; Portofolio</h3>
+                                        <small data-chart-tasks-subtitle>Penyelesaian tugas &amp; catatan perkembangan</small>
+                                    </div>
+                                    <a href="{{ route('dashboard.feature', ['section' => 'perkembangan']) }}">Detail →</a>
+                                </div>
+                                <div class="parent-chart-canvas" data-chart-tasks></div>
+                                <div class="parent-chart-footnote" data-chart-portfolio-note></div>
+                            </article>
+                        </div>
+                    </section>
+                @endif
+
                 @if ($quickLinks !== [])
                     <section class="database-quick-actions" aria-label="Akses cepat {{ mb_strtolower($roleName) }}">
                         <div class="database-section-heading">
@@ -327,16 +422,42 @@
                             <p>{{ $module['description'] }}</p>
                         </div>
                         <div class="database-list-controls">
-                            <form method="GET" action="{{ url()->current() }}" class="database-record-search-form">
-                                <label class="database-record-search">
-                                    <span>Cari data</span>
-                                    <input type="search" name="q" value="{{ request()->query('q') }}" data-record-search placeholder="Cari di semua halaman..." aria-label="Cari data">
-                                </label>
-                                <button class="database-button database-button-secondary" type="submit">Cari</button>
-                                @if (filled(request()->query('q')))
-                                    <a class="database-button database-button-secondary" href="{{ url()->current() }}">Reset</a>
-                                @endif
-                            </form>
+                            @if ($section === 'rapor' && ($actions['raporStudentOptions'] ?? collect())->isNotEmpty())
+                                @php
+                                    $selectedRaporStudentId = (string) request()->query('siswa_id', '');
+                                @endphp
+                                <form method="GET" action="{{ url()->current() }}" class="database-record-search-form">
+                                    <label class="database-record-search">
+                                        <span>Pilih murid</span>
+                                        <select name="siswa_id"
+                                                data-searchable-select
+                                                data-search-placeholder="Cari nama atau no. siswa..."
+                                                aria-label="Pilih murid berdasarkan nama atau nomor siswa"
+                                                onchange="this.form.submit()">
+                                            <option value="">Semua murid</option>
+                                            @foreach ($actions['raporStudentOptions'] as $studentOption)
+                                                <option value="{{ $studentOption->id_siswa }}" @selected($selectedRaporStudentId === (string) $studentOption->id_siswa)>
+                                                    {{ $studentOption->nama_lengkap }}{{ !empty($studentOption->no_induk) ? ' · No. '.$studentOption->no_induk : '' }}{{ !empty($studentOption->nama_kelas) ? ' · '.$studentOption->nama_kelas : '' }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </label>
+                                    @if ($selectedRaporStudentId !== '' || filled(request()->query('q')))
+                                        <a class="database-button database-button-secondary" href="{{ url()->current() }}">Reset</a>
+                                    @endif
+                                </form>
+                            @else
+                                <form method="GET" action="{{ url()->current() }}" class="database-record-search-form">
+                                    <label class="database-record-search">
+                                        <span>Cari data</span>
+                                        <input type="search" name="q" value="{{ request()->query('q') }}" data-record-search placeholder="Cari di semua halaman..." aria-label="Cari data">
+                                    </label>
+                                    <button class="database-button database-button-secondary" type="submit">Cari</button>
+                                    @if (filled(request()->query('q')))
+                                        <a class="database-button database-button-secondary" href="{{ url()->current() }}">Reset</a>
+                                    @endif
+                                </form>
+                            @endif
                             <span class="database-result-count">{{ $records->total() }} data total</span>
                         </div>
                     </div>

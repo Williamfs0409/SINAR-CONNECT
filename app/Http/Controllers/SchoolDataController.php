@@ -177,6 +177,7 @@ class SchoolDataController extends Controller
             'view' => 'v_rapor_lengkap',
             'columns' => [
                 'nama_lengkap' => 'Nama siswa',
+                'no_induk' => 'No. siswa',
                 'nama_kelas' => 'Kelas',
                 'tahun_ajaran' => 'Tahun ajaran',
                 'semester' => 'Semester',
@@ -638,6 +639,16 @@ class SchoolDataController extends Controller
         return response()->json(['items' => array_slice($items, 0, 20)]);
     }
 
+    public function parentProgressCharts(): JsonResponse
+    {
+        $user = auth()->user();
+        abort_unless($user instanceof User && $user->role === 'parent', 403);
+
+        $scope = $this->scopeFor($user, 'parent');
+
+        return response()->json($this->parentProgressChartData($scope));
+    }
+
     public function show(?string $section = null): View
     {
         $user = auth()->user();
@@ -705,18 +716,22 @@ class SchoolDataController extends Controller
         $data['classes'] = $classes->get();
 
         if (in_array($role, ['teacher', 'parent', 'admin', 'principal'], true) && Schema::hasTable('rombel_siswa')) {
+            $rosterSelect = [
+                'r.id_rombel',
+                'r.id_siswa',
+                'r.id_kelas',
+                's.nama_lengkap',
+                'k.nama_kelas',
+                'k.kelompok',
+            ];
+            if (Schema::hasColumn('siswa', 'no_induk')) {
+                $rosterSelect[] = 's.no_induk';
+            }
             $students = DB::table('rombel_siswa as r')
                 ->join('siswa as s', 's.id_siswa', '=', 'r.id_siswa')
                 ->join('kelas as k', 'k.id_kelas', '=', 'r.id_kelas')
                 ->where('r.status', 'Aktif')
-                ->select([
-                    'r.id_rombel',
-                    'r.id_siswa',
-                    'r.id_kelas',
-                    's.nama_lengkap',
-                    'k.nama_kelas',
-                    'k.kelompok',
-                ])
+                ->select($rosterSelect)
                 ->orderBy('s.nama_lengkap');
             if ($role === 'teacher') {
                 $students->join('tahun_ajaran as ta', 'ta.id_tahun_ajaran', '=', 'k.id_tahun_ajaran')
@@ -1228,28 +1243,58 @@ class SchoolDataController extends Controller
         }
 
         if ($section === 'rapor') {
+            $hasStudentNoInduk = Schema::hasTable('siswa') && Schema::hasColumn('siswa', 'no_induk');
+            $hasRaporGuruIqro = Schema::hasTable('rapor') && Schema::hasColumn('rapor', 'id_guru_iqro');
             $reportColumns = [
-                'id_rapor', 'id_rombel', 'id_siswa', 'nama_lengkap', 'nama_kelas', 'kelompok', 'tahun_ajaran',
-                'semester', 'status', 'tanggal_rapor', 'tinggi_badan', 'berat_badan',
-                'sakit', 'izin', 'tanpa_keterangan',
-                'narasi_agama_budi_pekerti', 'narasi_jati_diri',
-                'narasi_literasi_steam', 'narasi_p5', 'refleksi_orang_tua',
-                'guru_kelas', 'guru_iqro', 'kepala_sekolah',
+                'vr.id_rapor', 'vr.id_rombel', 'vr.id_siswa', 'vr.nama_lengkap', 'vr.nama_kelas', 'vr.kelompok', 'vr.tahun_ajaran',
+                'vr.semester', 'vr.status', 'vr.tanggal_rapor', 'vr.tinggi_badan', 'vr.berat_badan',
+                'vr.sakit', 'vr.izin', 'vr.tanpa_keterangan',
+                'vr.narasi_agama_budi_pekerti', 'vr.narasi_jati_diri',
+                'vr.narasi_literasi_steam', 'vr.narasi_p5', 'vr.refleksi_orang_tua',
+                'vr.guru_kelas', 'vr.guru_iqro', 'vr.kepala_sekolah',
             ];
+            if ($hasStudentNoInduk) {
+                $reportColumns[] = 's.no_induk';
+            }
+            if ($hasRaporGuruIqro) {
+                $reportColumns[] = 'rp.id_guru_iqro';
+            }
+
+            $baseReportQuery = function () use ($hasStudentNoInduk, $hasRaporGuruIqro): Builder {
+                $q = DB::table('v_rapor_lengkap as vr')->whereNotNull('vr.id_rapor');
+                if ($hasStudentNoInduk) {
+                    $q->leftJoin('siswa as s', 's.id_siswa', '=', 'vr.id_siswa');
+                }
+                if ($hasRaporGuruIqro) {
+                    $q->leftJoin('rapor as rp', 'rp.id_rapor', '=', 'vr.id_rapor');
+                }
+
+                return $q;
+            };
+
             if ($role === 'parent') {
-                $data['parentReports'] = DB::table('v_rapor_lengkap')
-                    ->whereIn('id_siswa', $scope['studentIds'])
-                    ->whereNotNull('id_rapor')
-                    ->orderByDesc('tanggal_rapor')
+                $data['parentReports'] = $baseReportQuery()
+                    ->whereIn('vr.id_siswa', $scope['studentIds'])
+                    ->orderByDesc('vr.tanggal_rapor')
                     ->get($reportColumns);
+                $data['raporStudentOptions'] = $data['parentReports']
+                    ->unique('id_siswa')
+                    ->sortBy('nama_lengkap')
+                    ->values();
             } elseif (in_array($role, ['teacher', 'principal', 'admin'], true)) {
-                $detailedReportsQuery = DB::table('v_rapor_lengkap')
-                    ->whereNotNull('id_rapor')
-                    ->orderByDesc('tanggal_rapor');
+                $detailedReportsQuery = $baseReportQuery()
+                    ->orderByDesc('vr.tanggal_rapor')
+                    ->orderBy('vr.nama_lengkap');
                 if ($role === 'teacher') {
-                    $detailedReportsQuery->whereIn('id_rombel', $scope['rosterIds']);
+                    $detailedReportsQuery->whereIn('vr.id_rombel', $scope['rosterIds']);
                 }
                 $data['detailedReports'] = $detailedReportsQuery->get($reportColumns);
+                $data['raporStudentOptions'] = ($data['detailedReports']->isNotEmpty()
+                    ? $data['detailedReports']
+                    : ($data['rosters'] ?? collect()))
+                    ->unique('id_siswa')
+                    ->sortBy('nama_lengkap')
+                    ->values();
                 if (in_array($role, ['teacher', 'admin', 'principal'], true) && Schema::hasTable('guru')) {
                     $iqroCols = ['id_guru', 'nama_lengkap'];
                     if (Schema::hasColumn('guru', 'gelar_belakang')) {
@@ -1493,8 +1538,37 @@ class SchoolDataController extends Controller
                 : collect();
         }
 
+        if ($section === 'ringkasan' && $role === 'parent') {
+            $data['parentProgressCharts'] = $this->parentProgressChartData($scope);
+        }
+
         if ($section === 'perkembangan' && $role === 'teacher') {
             $data['portfolioRosters'] = $data['rosters'] ?? collect();
+        }
+
+        if ($section === 'perkembangan' && in_array($role, ['teacher', 'admin', 'principal'], true) && Schema::hasTable('grafik_perkembangan')) {
+            $metricsQuery = DB::table('grafik_perkembangan as gp')
+                ->join('rombel_siswa as r', 'r.id_rombel', '=', 'gp.id_rombel')
+                ->join('siswa as s', 's.id_siswa', '=', 'r.id_siswa')
+                ->join('kelas as k', 'k.id_kelas', '=', 'r.id_kelas')
+                ->select([
+                    'gp.id',
+                    'gp.tanggal',
+                    'gp.agama_budi_pekerti',
+                    'gp.jati_diri',
+                    'gp.literasi_steam',
+                    'gp.motorik_sosial',
+                    'gp.catatan',
+                    's.nama_lengkap',
+                    'k.nama_kelas',
+                ])
+                ->orderByDesc('gp.tanggal')
+                ->orderByDesc('gp.id')
+                ->limit(25);
+            if ($role === 'teacher') {
+                $metricsQuery->whereIn('r.id_kelas', $scope['classIds']);
+            }
+            $data['progressMetrics'] = $metricsQuery->get();
         }
 
         if ($section === 'rekap-pembayaran' && in_array($role, ['admin', 'principal'], true) && DB::connection()->getDriverName() === 'mysql') {
@@ -1679,7 +1753,7 @@ class SchoolDataController extends Controller
                 'nama_guru' => 'Guru',
                 'status' => 'Status',
             ])],
-            'nilai' => ['title' => 'Nilai Iqro', 'description' => 'Capaian indikator Iqro tiap siswa dan semester.', 'columns' => [
+            'nilai' => ['title' => "Nilai Iqro'", 'description' => "Capaian indikator Iqro' tiap siswa dan semester.", 'columns' => [
                 'nama_lengkap' => 'Nama siswa', 'kategori' => 'Kategori', 'indikator' => 'Indikator',
                 'semester_1' => 'Ganjil', 'semester_2' => 'Genap',
             ]],
@@ -1712,6 +1786,7 @@ class SchoolDataController extends Controller
             'pembelajaran' => $this->lessonQuery($scope, $role),
             'nilai' => $this->iqroQuery($scope, $role),
             'perkembangan' => $this->portfolioQuery($scope, $role),
+            'rapor' => $this->raporQuery($scope, $role),
             'kegiatan' => $this->activityQuery($scope, $role, $user->getKey()),
             'pembayaran' => $role === 'parent'
                 ? $this->parentPaymentsQuery($scope)
@@ -1741,7 +1816,7 @@ class SchoolDataController extends Controller
             default => $this->viewQuery($module, $scope, $role),
         };
 
-        if (! in_array($section, ['guru', 'kelas', 'pembelajaran', 'nilai', 'perkembangan', 'kegiatan', 'pembayaran', 'rekap-pembayaran', 'pengguna', 'tabungan', 'tarif', 'audit'], true)
+        if (! in_array($section, ['guru', 'kelas', 'pembelajaran', 'nilai', 'perkembangan', 'rapor', 'kegiatan', 'pembayaran', 'rekap-pembayaran', 'pengguna', 'tabungan', 'tarif', 'audit'], true)
             && ! ($section === 'siswa' && $role === 'teacher')) {
             $direction = $module['direction'] ?? 'asc';
             $query->orderBy($module['order'] ?? array_key_first($module['columns']), $direction);
@@ -1788,6 +1863,47 @@ class SchoolDataController extends Controller
         }
 
         return $query;
+    }
+
+    private function raporQuery(array $scope, string $role): Builder
+    {
+        $hasStudentNoInduk = Schema::hasTable('siswa') && Schema::hasColumn('siswa', 'no_induk');
+        $columns = [
+            'vr.id_rapor',
+            'vr.id_siswa',
+            'vr.id_rombel',
+            'vr.nama_lengkap',
+            $hasStudentNoInduk ? 's.no_induk' : DB::raw('NULL as no_induk'),
+            'vr.nama_kelas',
+            'vr.tahun_ajaran',
+            'vr.semester',
+            'vr.status',
+            'vr.tanggal_rapor',
+            'vr.sakit',
+            'vr.izin',
+            'vr.tanpa_keterangan',
+        ];
+
+        $query = DB::table('v_rapor_lengkap as vr')->select($columns);
+
+        if ($hasStudentNoInduk) {
+            $query->leftJoin('siswa as s', 's.id_siswa', '=', 'vr.id_siswa');
+        }
+
+        if ($role === 'parent') {
+            $query->whereIn('vr.id_siswa', $scope['studentIds']);
+        } elseif ($role === 'teacher') {
+            $query->whereIn('vr.id_rombel', $scope['rosterIds']);
+        }
+
+        $selectedStudentId = (int) request()->query('siswa_id', 0);
+        if ($selectedStudentId > 0) {
+            $query->where('vr.id_siswa', $selectedStudentId);
+        }
+
+        return $query
+            ->orderByDesc('vr.tanggal_rapor')
+            ->orderBy('vr.nama_lengkap');
     }
 
     private function teacherQuery(): Builder
@@ -2329,5 +2445,216 @@ class SchoolDataController extends Controller
     private function rupiah(mixed $amount): string
     {
         return 'Rp '.number_format((float) $amount, 0, ',', '.');
+    }
+
+    /**
+     * Build real-time student progress chart payload for the parent dashboard.
+     *
+     * @return array{updatedAt: string, children: array<int, array<string, mixed>>}
+     */
+    private function parentProgressChartData(array $scope): array
+    {
+        $updatedAt = now('Asia/Jakarta')->format('H:i:s');
+        $studentIds = $scope['studentIds'] ?? [];
+        if ($studentIds === [] || ! Schema::hasTable('rombel_siswa') || ! Schema::hasTable('siswa') || ! Schema::hasTable('kelas')) {
+            return ['updatedAt' => $updatedAt, 'children' => []];
+        }
+
+        $rosters = DB::table('rombel_siswa as r')
+            ->join('siswa as s', 's.id_siswa', '=', 'r.id_siswa')
+            ->join('kelas as k', 'k.id_kelas', '=', 'r.id_kelas')
+            ->whereIn('r.id_siswa', $studentIds)
+            ->where('r.status', 'Aktif')
+            ->orderBy('s.nama_lengkap')
+            ->get([
+                'r.id_rombel',
+                'r.id_kelas',
+                's.id_siswa',
+                's.nama_lengkap',
+                'k.nama_kelas',
+                'k.kelompok',
+            ]);
+
+        $monthLabels = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+        $now = now('Asia/Jakarta');
+        $recentMonths = [];
+        for ($i = 5; $i >= 0; $i--) {
+            $m = $now->copy()->startOfMonth()->subMonths($i);
+            $recentMonths[] = [
+                'key' => $m->format('Y-m'),
+                'label' => $monthLabels[(int) $m->month - 1].' '.$m->format('y'),
+            ];
+        }
+
+        $children = [];
+        foreach ($rosters as $roster) {
+            $rosterId = (int) $roster->id_rombel;
+            $classId = (int) $roster->id_kelas;
+
+            // 1. Attendance trend (last 6 months)
+            $attendanceByMonth = [];
+            $totals = ['hadir' => 0, 'izin' => 0, 'sakit' => 0, 'alfa' => 0];
+            if (Schema::hasTable('absensi')) {
+                $rows = DB::table('absensi')
+                    ->where('id_rombel', $rosterId)
+                    ->where('tanggal', '>=', $now->copy()->startOfMonth()->subMonths(5)->toDateString())
+                    ->get(['tanggal', 'status']);
+
+                foreach ($rows as $row) {
+                    $ym = substr((string) $row->tanggal, 0, 7);
+                    $attendanceByMonth[$ym] ??= ['hadir' => 0, 'total' => 0];
+                    $attendanceByMonth[$ym]['total']++;
+                    $status = (string) $row->status;
+                    if ($status === 'Hadir') {
+                        $attendanceByMonth[$ym]['hadir']++;
+                        $totals['hadir']++;
+                    } elseif ($status === 'Izin') {
+                        $totals['izin']++;
+                    } elseif ($status === 'Sakit') {
+                        $totals['sakit']++;
+                    } elseif ($status === 'Alfa') {
+                        $totals['alfa']++;
+                    }
+                }
+            }
+
+            $attendanceSeries = [];
+            foreach ($recentMonths as $m) {
+                $bucket = $attendanceByMonth[$m['key']] ?? ['hadir' => 0, 'total' => 0];
+                $pct = $bucket['total'] > 0 ? round(($bucket['hadir'] / $bucket['total']) * 100, 1) : null;
+                $attendanceSeries[] = [
+                    'label' => $m['label'],
+                    'percent' => $pct,
+                    'hadir' => $bucket['hadir'],
+                    'total' => $bucket['total'],
+                ];
+            }
+
+            // 2. Iqro progress distribution (BB / MB / BSH / BSB)
+            $iqroCounts = ['BB' => 0, 'MB' => 0, 'BSH' => 0, 'BSB' => 0];
+            $iqroScoreSum = 0;
+            $iqroTotal = 0;
+            $scaleWeights = ['BB' => 25, 'MB' => 50, 'BSH' => 75, 'BSB' => 100];
+            if (Schema::hasTable('nilai_iqro')) {
+                $iqroRows = DB::table('nilai_iqro')
+                    ->where('id_rombel', $rosterId)
+                    ->get(['skala']);
+                foreach ($iqroRows as $row) {
+                    $scale = (string) $row->skala;
+                    if (array_key_exists($scale, $iqroCounts)) {
+                        $iqroCounts[$scale]++;
+                        $iqroScoreSum += $scaleWeights[$scale];
+                        $iqroTotal++;
+                    }
+                }
+            }
+            $iqroAverage = $iqroTotal > 0 ? round($iqroScoreSum / $iqroTotal, 1) : 0;
+
+            // 3. Tasks & Portfolio progress
+            $taskStats = ['total' => 0, 'graded' => 0, 'submitted' => 0, 'pending' => 0];
+            if (Schema::hasTable('tugas') && Schema::hasTable('pengumpulan_tugas')) {
+                $classTasks = DB::table('tugas')
+                    ->where('id_kelas', $classId)
+                    ->pluck('id_tugas')
+                    ->all();
+                $taskStats['total'] = count($classTasks);
+                if ($classTasks !== []) {
+                    $submissions = DB::table('pengumpulan_tugas')
+                        ->where('id_rombel', $rosterId)
+                        ->whereIn('id_tugas', $classTasks)
+                        ->get(['nilai']);
+                    foreach ($submissions as $sub) {
+                        if ($sub->nilai !== null) {
+                            $taskStats['graded']++;
+                        } else {
+                            $taskStats['submitted']++;
+                        }
+                    }
+                    $taskStats['pending'] = max(0, $taskStats['total'] - $taskStats['graded'] - $taskStats['submitted']);
+                }
+            }
+
+            $portfolioCount = Schema::hasTable('portofolio')
+                ? DB::table('portofolio')->where('id_rombel', $rosterId)->count()
+                : 0;
+            $latestPortfolio = Schema::hasTable('portofolio')
+                ? DB::table('portofolio')
+                    ->where('id_rombel', $rosterId)
+                    ->orderByDesc('tanggal')
+                    ->first(['tanggal', 'narasi'])
+                : null;
+
+            $aspectHistory = [];
+            $latestAspects = null;
+            if (Schema::hasTable('grafik_perkembangan')) {
+                $metricRows = DB::table('grafik_perkembangan')
+                    ->where('id_rombel', $rosterId)
+                    ->orderByDesc('tanggal')
+                    ->orderByDesc('id')
+                    ->limit(8)
+                    ->get([
+                        'tanggal',
+                        'agama_budi_pekerti',
+                        'jati_diri',
+                        'literasi_steam',
+                        'motorik_sosial',
+                        'catatan',
+                    ])
+                    ->reverse()
+                    ->values();
+
+                foreach ($metricRows as $metric) {
+                    $avg = round((
+                        (int) $metric->agama_budi_pekerti
+                        + (int) $metric->jati_diri
+                        + (int) $metric->literasi_steam
+                        + (int) $metric->motorik_sosial
+                    ) / 4, 1);
+                    $aspectHistory[] = [
+                        'tanggal' => (string) $metric->tanggal,
+                        'agama_budi_pekerti' => (int) $metric->agama_budi_pekerti,
+                        'jati_diri' => (int) $metric->jati_diri,
+                        'literasi_steam' => (int) $metric->literasi_steam,
+                        'motorik_sosial' => (int) $metric->motorik_sosial,
+                        'average' => $avg,
+                        'catatan' => $metric->catatan,
+                    ];
+                }
+                if ($aspectHistory !== []) {
+                    $latestAspects = $aspectHistory[count($aspectHistory) - 1];
+                }
+            }
+
+            $children[] = [
+                'id_siswa' => (int) $roster->id_siswa,
+                'nama_lengkap' => (string) $roster->nama_lengkap,
+                'nama_kelas' => (string) $roster->nama_kelas,
+                'kelompok' => (string) $roster->kelompok,
+                'aspects' => [
+                    'latest' => $latestAspects,
+                    'history' => $aspectHistory,
+                ],
+                'attendance' => [
+                    'series' => $attendanceSeries,
+                    'totals' => $totals,
+                ],
+                'iqro' => [
+                    'counts' => $iqroCounts,
+                    'total' => $iqroTotal,
+                    'average' => $iqroAverage,
+                ],
+                'tasks' => $taskStats,
+                'portfolio' => [
+                    'count' => $portfolioCount,
+                    'latestDate' => $latestPortfolio->tanggal ?? null,
+                    'latestNote' => $latestPortfolio ? \Illuminate\Support\Str::limit((string) $latestPortfolio->narasi, 110) : null,
+                ],
+            ];
+        }
+
+        return [
+            'updatedAt' => $updatedAt,
+            'children' => $children,
+        ];
     }
 }

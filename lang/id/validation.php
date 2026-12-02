@@ -76,7 +76,7 @@ return [
         'id_tahun_ajaran' => 'Tahun ajaran',
         'id_jenis_biaya' => 'Jenis biaya',
         'id_tagihan' => 'Tagihan',
-        'id_indikator' => 'Indikator Iqro',
+        'id_indikator' => "Indikator Iqro'",
         'kelompok' => 'Kelompok',
         'nama_kelas' => 'Nama kelas',
         'kapasitas' => 'Kapasitas',

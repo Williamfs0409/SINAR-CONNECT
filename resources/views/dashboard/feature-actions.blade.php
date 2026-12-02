@@ -1320,7 +1320,7 @@
 
 @if ($section === 'nilai' && in_array($role, ['teacher', 'admin', 'principal'], true))
     <section class="database-action-panel">
-        <div class="database-section-heading"><div><h2>Catat perkembangan Iqro</h2><p>Indikator disesuaikan otomatis dengan kelompok kelas siswa (KB, TK A, atau TK B).</p></div></div>
+        <div class="database-section-heading"><div><h2>Catat perkembangan Iqro'</h2><p>Indikator disesuaikan otomatis dengan kelompok kelas siswa (KB, TK A, atau TK B).</p></div></div>
         <form method="POST" action="{{ route('database.iqro.store') }}" class="database-form-grid">
             @csrf
             <label>Siswa / kelas
@@ -1346,31 +1346,94 @@
 
 @if ($section === 'perkembangan' && in_array($role, ['teacher', 'admin', 'principal'], true))
     <section class="database-action-panel">
-        <div class="database-section-heading"><div><h2>Tambah portofolio perkembangan</h2><p>Unggah foto dan catatan perkembangan siswa pada kelas yang diampu.</p></div></div>
-        <form method="POST" action="{{ route('database.portfolio.store') }}" enctype="multipart/form-data" class="database-form-grid">
-            @csrf
-            <label>Siswa / kelas<select name="id_rombel" required>@foreach ($rosterOptions as $roster)<option value="{{ $roster->id_rombel }}">{{ $roster->nama_lengkap }} · {{ $roster->nama_kelas }}</option>@endforeach</select></label>
-            <label>Tanggal<input type="date" name="tanggal" value="{{ now()->toDateString() }}" max="{{ now()->toDateString() }}" required></label>
-            <label>Foto (JPG/PNG/WEBP, maks. 5 MB)<input type="file" name="foto" accept="image/jpeg,image/png,image/webp" required data-max-mb="5"></label>
-            <label class="database-form-wide">Narasi<textarea name="narasi" rows="3" maxlength="5000" required></textarea></label>
-            <div class="database-form-wide"><button class="database-button" type="submit">Simpan portofolio</button></div>
-        </form>
+        <div class="database-section-heading"><div><h2>Kelola perkembangan siswa</h2><p>Masukkan data grafik perkembangan aspek anak (langsung tampil real-time di dashboard orang tua) atau unggah foto portofolio.</p></div></div>
+        <div class="payment-mode-switcher" data-payment-mode-root>
+            <div class="payment-mode-tabs" role="tablist" aria-label="Menu perkembangan siswa">
+                <button type="button" role="tab" class="payment-mode-btn is-active" data-payment-mode-btn="metric" aria-selected="true">
+                    Input Data Grafik Perkembangan
+                </button>
+                <button type="button" role="tab" class="payment-mode-btn" data-payment-mode-btn="portfolio" aria-selected="false">
+                    Tambah Portofolio Foto
+                </button>
+            </div>
+
+            <div class="payment-mode-panel" data-payment-mode-panel="metric">
+                <form method="POST" action="{{ route('database.progress-metric.store') }}" class="database-form-grid">
+                    @csrf
+                    <label>Siswa / kelas<select name="id_rombel" required>@foreach ($rosterOptions as $roster)<option value="{{ $roster->id_rombel }}">{{ $roster->nama_lengkap }} · {{ $roster->nama_kelas }}</option>@endforeach</select></label>
+                    <label>Tanggal penilaian<input type="date" name="tanggal" value="{{ now('Asia/Jakarta')->toDateString() }}" max="{{ now('Asia/Jakarta')->toDateString() }}" required></label>
+                    <label>Agama &amp; Budi Pekerti (0–100)<input type="number" name="agama_budi_pekerti" min="0" max="100" value="85" required></label>
+                    <label>Jati Diri (0–100)<input type="number" name="jati_diri" min="0" max="100" value="85" required></label>
+                    <label>Literasi &amp; STEAM (0–100)<input type="number" name="literasi_steam" min="0" max="100" value="85" required></label>
+                    <label>Motorik &amp; Sosial (0–100)<input type="number" name="motorik_sosial" min="0" max="100" value="85" required></label>
+                    <label class="database-form-wide">Catatan perkembangan (opsional)<input name="catatan" maxlength="255" placeholder="Contoh: Anak semakin percaya diri dan aktif berdoa bersama"></label>
+                    <div class="database-form-wide"><button class="database-button" type="submit">Simpan data grafik</button></div>
+                </form>
+
+                @if (($actions['progressMetrics'] ?? collect())->isNotEmpty())
+                    <h3 class="database-subheading">Riwayat input data grafik terbaru</h3>
+                    @foreach ($actions['progressMetrics'] as $metric)
+                        <div class="database-action-row">
+                            <div>
+                                <strong>{{ $metric->nama_lengkap }} · {{ $metric->nama_kelas }} ({{ $metric->tanggal }})</strong>
+                                <small>Agama: {{ $metric->agama_budi_pekerti }} · Jati Diri: {{ $metric->jati_diri }} · Literasi &amp; STEAM: {{ $metric->literasi_steam }} · Motorik &amp; Sosial: {{ $metric->motorik_sosial }}</small>
+                                @if (! empty($metric->catatan))
+                                    <small>Catatan: {{ $metric->catatan }}</small>
+                                @endif
+                            </div>
+                            <form method="POST" action="{{ route('database.progress-metric.destroy', ['entry' => $metric->id]) }}" data-confirm="Hapus data grafik perkembangan {{ $metric->nama_lengkap }} tanggal {{ $metric->tanggal }}?">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="database-button database-button-danger">Hapus</button>
+                            </form>
+                        </div>
+                    @endforeach
+                @endif
+            </div>
+
+            <div class="payment-mode-panel" data-payment-mode-panel="portfolio" hidden>
+                <form method="POST" action="{{ route('database.portfolio.store') }}" enctype="multipart/form-data" class="database-form-grid">
+                    @csrf
+                    <label>Siswa / kelas<select name="id_rombel" required>@foreach ($rosterOptions as $roster)<option value="{{ $roster->id_rombel }}">{{ $roster->nama_lengkap }} · {{ $roster->nama_kelas }}</option>@endforeach</select></label>
+                    <label>Tanggal<input type="date" name="tanggal" value="{{ now()->toDateString() }}" max="{{ now()->toDateString() }}" required></label>
+                    <label>Foto (JPG/PNG/WEBP, maks. 5 MB)<input type="file" name="foto" accept="image/jpeg,image/png,image/webp" required data-max-mb="5"></label>
+                    <label class="database-form-wide">Narasi<textarea name="narasi" rows="3" maxlength="5000" required></textarea></label>
+                    <div class="database-form-wide"><button class="database-button" type="submit">Simpan portofolio</button></div>
+                </form>
+            </div>
+        </div>
     </section>
 @endif
 
 @if ($section === 'rapor' && in_array($role, ['teacher', 'admin', 'principal'], true))
+    @php
+        $existingRaporMap = ($actions['detailedReports'] ?? collect())
+            ->mapWithKeys(fn ($r) => [
+                $r->id_rombel.':'.$r->semester => [
+                    'tanggal_rapor' => $r->tanggal_rapor ?: now()->toDateString(),
+                    'tinggi_badan' => $r->tinggi_badan,
+                    'berat_badan' => $r->berat_badan,
+                    'id_guru_iqro' => $r->id_guru_iqro ?? '',
+                    'narasi_agama_budi_pekerti' => $r->narasi_agama_budi_pekerti ?? '',
+                    'narasi_jati_diri' => $r->narasi_jati_diri ?? '',
+                    'narasi_literasi_steam' => $r->narasi_literasi_steam ?? '',
+                    'narasi_p5' => $r->narasi_p5 ?? '',
+                ],
+            ]);
+    @endphp
     <section class="database-action-panel">
-        <div class="database-section-heading"><div><h2>Susun rapor</h2><p>Rapor final terkunci sesuai aturan database; semua 4 narasi perkembangan wajib terisi sebelum rapor difinalkan.</p></div></div>
-        <form method="POST" action="{{ route('database.report.store') }}" class="database-form-grid">
+        <div class="database-section-heading"><div><h2>Susun rapor</h2><p>Pilih siswa berdasarkan nama atau nomor siswa. Jika rapor semester tersebut sudah ada, data otomatis dimuat sehingga tidak perlu mengisi ulang seluruhnya.</p></div></div>
+        <form method="POST" action="{{ route('database.report.store') }}" class="database-form-grid" data-rapor-autofill-form data-existing-reports='@json($existingRaporMap)'>
             @csrf
-            <label>Siswa / kelas<select name="id_rombel" required>@foreach ($rosterOptions as $roster)<option value="{{ $roster->id_rombel }}">{{ $roster->nama_lengkap }} · {{ $roster->nama_kelas }}</option>@endforeach</select></label>
-            <label>Semester<select name="semester" required><option>Ganjil</option><option>Genap</option></select></label>
+            <label>Siswa (Nama / No. siswa)<select name="id_rombel" required data-searchable-select data-search-placeholder="Cari nama atau no. siswa...">@foreach ($rosterOptions as $roster)<option value="{{ $roster->id_rombel }}">{{ $roster->nama_lengkap }}{{ !empty($roster->no_induk) ? ' · No. '.$roster->no_induk : '' }} · {{ $roster->nama_kelas }}</option>@endforeach</select></label>
+            <label>Semester<select name="semester" required><option value="Ganjil">Ganjil</option><option value="Genap">Genap</option></select></label>
+            <p class="database-form-wide database-helper-note" data-rapor-autofill-status hidden style="margin: 0; color: var(--brand-primary, #1d4ed8); font-size: 0.875rem; font-weight: 500;"></p>
             <label>Tanggal rapor<input type="date" name="tanggal_rapor" value="{{ now()->toDateString() }}"></label>
             <label>Status<select name="status" required><option value="Final" selected>Final</option></select></label>
             <label>Tinggi badan (cm)<input type="number" step="0.1" name="tinggi_badan" min="30" max="180"></label>
             <label>Berat badan (kg)<input type="number" step="0.1" name="berat_badan" min="5" max="120"></label>
             @if (($actions['iqroTeachers'] ?? collect())->isNotEmpty())
-                <label class="database-form-wide">Guru pendamping Iqro
+                <label class="database-form-wide">Guru pendamping Iqro'
                     <select name="id_guru_iqro">
                         <option value="">— Sesuai wali kelas —</option>
                         @foreach ($actions['iqroTeachers'] as $iqroTeacher)
@@ -1389,24 +1452,40 @@
 @endif
 
 @if ($section === 'rapor' && in_array($role, ['teacher', 'principal', 'admin'], true) && ($actions['detailedReports'] ?? collect())->isNotEmpty())
-    <section class="database-action-panel">
-        <div class="database-section-heading"><div><h2>Detail isi rapor lengkap</h2><p>Buka rincian narasi perkembangan, pertumbuhan fisik, rekap ketidakhadiran, dan refleksi orang tua.</p></div></div>
+    @php
+        $preselectedRaporStudentId = (string) request()->query('siswa_id', '');
+    @endphp
+    <section class="database-action-panel" data-rapor-detail-panel>
+        <div class="database-section-heading"><div><h2>Detail isi rapor lengkap</h2><p>Pilih nama atau nomor siswa untuk langsung menampilkan isi rapor tanpa perlu mencari satu per satu.</p></div></div>
+        <div class="database-form-grid" style="margin-bottom: 14px;">
+            <label class="database-form-wide">Pilih murid (Nama / No. siswa)
+                <select data-rapor-filter-select data-searchable-select data-search-placeholder="Ketik nama atau no. siswa...">
+                    <option value="">— Tampilkan semua murid ({{ ($actions['detailedReports'] ?? collect())->count() }} rapor) —</option>
+                    @foreach (($actions['raporStudentOptions'] ?? collect()) as $studentOpt)
+                        <option value="{{ $studentOpt->id_siswa }}" @selected($preselectedRaporStudentId === (string) $studentOpt->id_siswa)>
+                            {{ $studentOpt->nama_lengkap }}{{ !empty($studentOpt->no_induk) ? ' · No. '.$studentOpt->no_induk : '' }}{{ !empty($studentOpt->nama_kelas) ? ' · '.$studentOpt->nama_kelas : '' }}
+                        </option>
+                    @endforeach
+                </select>
+            </label>
+        </div>
         @foreach ($actions['detailedReports'] as $detailReport)
-            <details class="database-student-editor">
-                <summary>{{ $detailReport->nama_lengkap }} · {{ $detailReport->nama_kelas }} ({{ $detailReport->semester }} {{ $detailReport->tahun_ajaran }}) <small>{{ $detailReport->status }}</small></summary>
+            <details class="database-student-editor" data-rapor-item data-siswa-id="{{ $detailReport->id_siswa }}" @if ($preselectedRaporStudentId !== '' && $preselectedRaporStudentId === (string) $detailReport->id_siswa) open @endif>
+                <summary>{{ $detailReport->nama_lengkap }}{{ !empty($detailReport->no_induk) ? ' · No. '.$detailReport->no_induk : '' }} · {{ $detailReport->nama_kelas }} ({{ $detailReport->semester }} {{ $detailReport->tahun_ajaran }}) <small>{{ $detailReport->status }}</small></summary>
                 <div class="database-registration-details">
                     <dl>
+                        <div><dt>No. siswa</dt><dd>{{ !empty($detailReport->no_induk) ? $detailReport->no_induk : '—' }}</dd></div>
                         <div><dt>Tanggal rapor</dt><dd>{{ $detailReport->tanggal_rapor ?: '—' }}</dd></div>
                         <div><dt>Pertumbuhan fisik</dt><dd>Tinggi: {{ $detailReport->tinggi_badan ? $detailReport->tinggi_badan.' cm' : '—' }} · Berat: {{ $detailReport->berat_badan ? $detailReport->berat_badan.' kg' : '—' }}</dd></div>
                         <div><dt>Ketidakhadiran</dt><dd>Sakit: {{ $detailReport->sakit ?? 0 }} · Izin: {{ $detailReport->izin ?? 0 }} · Tanpa keterangan: {{ $detailReport->tanpa_keterangan ?? $detailReport->alfa ?? 0 }}</dd></div>
-                        <div><dt>Wali kelas &amp; Guru Iqro</dt><dd>{{ $detailReport->guru_kelas ?? $detailReport->wali_kelas ?? '—' }}{{ !empty($detailReport->guru_iqro) ? ' / '.$detailReport->guru_iqro : '' }}</dd></div>
+                        <div><dt>Wali kelas &amp; Guru Iqro'</dt><dd>{{ $detailReport->guru_kelas ?? $detailReport->wali_kelas ?? '—' }}{{ !empty($detailReport->guru_iqro) ? ' / '.$detailReport->guru_iqro : '' }}</dd></div>
                         <div class="database-registration-address"><dt>1. Nilai Agama dan Budi Pekerti</dt><dd>{{ $detailReport->narasi_agama_budi_pekerti ?: 'Belum diisi' }}</dd></div>
                         <div class="database-registration-address"><dt>2. Jati Diri</dt><dd>{{ $detailReport->narasi_jati_diri ?: 'Belum diisi' }}</dd></div>
                         <div class="database-registration-address"><dt>3. Dasar-Dasar Literasi, Matematika, Sains, Teknologi, Rekayasa, dan Seni (STEAM)</dt><dd>{{ $detailReport->narasi_literasi_steam ?: 'Belum diisi' }}</dd></div>
                         <div class="database-registration-address"><dt>4. Projek Penguatan Profil Pelajar Pancasila (P5)</dt><dd>{{ $detailReport->narasi_p5 ?: 'Belum diisi' }}</dd></div>
                         <div class="database-registration-address"><dt>Refleksi Orang Tua</dt><dd>{{ $detailReport->refleksi_orang_tua ?: 'Belum diisi oleh orang tua' }}</dd></div>
                     </dl>
-                    @if (in_array($role, ['teacher', 'admin'], true))
+                    @if (in_array($role, ['teacher', 'admin', 'principal'], true))
                         <details class="database-report-inline-editor" style="margin-top: 12px;">
                             <summary class="database-button database-button-secondary" style="display: flex; width: fit-content; margin-left: auto; list-style: none;">Edit rapor</summary>
                             <form method="POST" action="{{ route('database.report.store') }}" class="database-form-grid" style="margin-top: 12px;">
@@ -1430,17 +1509,36 @@
                 </div>
             </details>
         @endforeach
+        <p class="database-empty-note" data-rapor-filter-empty hidden>Data rapor untuk siswa yang dipilih belum tersedia.</p>
     </section>
 @endif
 
 @if ($section === 'rapor' && $role === 'parent')
-    <section class="database-action-panel">
+    @php
+        $preselectedParentRaporStudentId = (string) request()->query('siswa_id', '');
+    @endphp
+    <section class="database-action-panel" data-rapor-detail-panel>
         <div class="database-section-heading"><div><h2>Rapor perkembangan &amp; refleksi orang tua</h2><p>Lihat laporan capaian pembelajaran Kurikulum Merdeka anak Anda lalu tuliskan refleksi orang tua.</p></div></div>
+        @if (($actions['raporStudentOptions'] ?? collect())->count() > 1)
+            <div class="database-form-grid" style="margin-bottom: 14px;">
+                <label class="database-form-wide">Pilih anak (Nama / No. siswa)
+                    <select data-rapor-filter-select data-searchable-select data-search-placeholder="Ketik nama atau no. siswa...">
+                        <option value="">— Tampilkan semua anak —</option>
+                        @foreach ($actions['raporStudentOptions'] as $studentOpt)
+                            <option value="{{ $studentOpt->id_siswa }}" @selected($preselectedParentRaporStudentId === (string) $studentOpt->id_siswa)>
+                                {{ $studentOpt->nama_lengkap }}{{ !empty($studentOpt->no_induk) ? ' · No. '.$studentOpt->no_induk : '' }}{{ !empty($studentOpt->nama_kelas) ? ' · '.$studentOpt->nama_kelas : '' }}
+                            </option>
+                        @endforeach
+                    </select>
+                </label>
+            </div>
+        @endif
         @forelse ($actions['parentReports'] ?? [] as $report)
-            <div class="database-student-editor">
+            <div class="database-student-editor" data-rapor-item data-siswa-id="{{ $report->id_siswa }}">
                 <div class="database-registration-details">
-                    <strong>{{ $report->nama_lengkap }} · {{ $report->nama_kelas ?? '' }} · Semester {{ $report->semester }} ({{ $report->tahun_ajaran ?? '' }}) · {{ $report->status }}</strong>
+                    <strong>{{ $report->nama_lengkap }}{{ !empty($report->no_induk) ? ' · No. '.$report->no_induk : '' }} · {{ $report->nama_kelas ?? '' }} · Semester {{ $report->semester }} ({{ $report->tahun_ajaran ?? '' }}) · {{ $report->status }}</strong>
                     <dl>
+                        <div><dt>No. siswa</dt><dd>{{ !empty($report->no_induk) ? $report->no_induk : '—' }}</dd></div>
                         <div><dt>Tanggal rapor</dt><dd>{{ $report->tanggal_rapor ?: '—' }}</dd></div>
                         <div><dt>Tinggi &amp; berat badan</dt><dd>{{ $report->tinggi_badan ? $report->tinggi_badan.' cm' : '—' }} / {{ $report->berat_badan ? $report->berat_badan.' kg' : '—' }}</dd></div>
                         <div><dt>Rekap kehadiran</dt><dd>Sakit: {{ $report->sakit ?? 0 }} hari · Izin: {{ $report->izin ?? 0 }} hari · Tanpa keterangan: {{ $report->tanpa_keterangan ?? $report->alfa ?? 0 }} hari</dd></div>
@@ -1461,6 +1559,7 @@
         @empty
             <p class="database-empty-note">Rapor anak belum tersedia.</p>
         @endforelse
+        <p class="database-empty-note" data-rapor-filter-empty hidden>Data rapor untuk anak yang dipilih belum tersedia.</p>
     </section>
 @endif
 

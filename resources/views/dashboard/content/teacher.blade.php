@@ -15,7 +15,7 @@
     @include('dashboard.schedule-picker')
     <div class="role-table-wrap"><table class="role-table"><thead><tr><th>Waktu (WIB)</th><th>Kegiatan mengajar</th><th>Kelompok / lokasi</th><th>Persiapan</th></tr></thead><tbody>
         <tr><td>07.50–08.15</td><td>Berbaris &amp; Upacara Bendera</td><td>TK A · Halaman Sekolah</td><td>Rutin harian</td></tr>
-        <tr><td>08.15–09.00</td><td>Kegiatan Awal: Salam, Berdoa &amp; Iqro / Anbata</td><td>TK A · Kelas Ar Rahim</td><td>Buku Iqro &amp; Anbata</td></tr>
+        <tr><td>08.15–09.00</td><td>Kegiatan Awal: Salam, Berdoa &amp; Iqro' / Anbata</td><td>TK A · Kelas Ar Rahim</td><td>Buku Iqro' &amp; Anbata</td></tr>
         <tr><td>09.00–10.30</td><td>Kegiatan Inti: Kognitif, Bahasa &amp; Seni</td><td>TK A · Kelas Ar Rahim</td><td>Alat peraga &amp; kolase</td></tr>
         <tr><td>10.30–11.30</td><td>Istirahat, Evaluasi &amp; Doa Pulang</td><td>TK A · Kelas Ar Rahim</td><td>Catatan observasi</td></tr>
     </tbody></table></div>

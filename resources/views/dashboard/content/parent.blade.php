@@ -14,7 +14,7 @@
     @include('dashboard.schedule-picker')
     <div class="role-table-wrap"><table class="role-table"><thead><tr><th>Waktu (WIB)</th><th>Kegiatan</th><th>Wali kelas</th><th>Lokasi</th></tr></thead><tbody>
         <tr><td>07.50–08.15</td><td>Berbaris &amp; Upacara Bendera</td><td>Lismainur, S.E.</td><td>Halaman Sekolah</td></tr>
-        <tr><td>08.15–09.00</td><td>Salam, Berdoa &amp; Iqro / Anbata</td><td>Lismainur, S.E.</td><td>Kelas Ar Rahim</td></tr>
+        <tr><td>08.15–09.00</td><td>Salam, Berdoa &amp; Iqro' / Anbata</td><td>Lismainur, S.E.</td><td>Kelas Ar Rahim</td></tr>
         <tr><td>09.00–10.30</td><td>Kegiatan Inti: Kognitif, Bahasa &amp; Seni</td><td>Lismainur, S.E.</td><td>Kelas Ar Rahim</td></tr>
         <tr><td>10.30–11.30</td><td>Istirahat, Evaluasi &amp; Doa Pulang</td><td>Lismainur, S.E.</td><td>Kelas Ar Rahim</td></tr>
     </tbody></table></div>

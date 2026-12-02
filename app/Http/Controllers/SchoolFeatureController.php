@@ -1526,7 +1526,7 @@ class SchoolFeatureController extends Controller
             ->first(['kelompok']);
         if (! $indicator || $indicator->kelompok !== $rosterClass->kelompok) {
             throw ValidationException::withMessages([
-                'id_indikator' => "Indikator Iqro harus sesuai dengan kelompok kelas siswa ({$rosterClass->kelompok}).",
+                'id_indikator' => "Indikator Iqro' harus sesuai dengan kelompok kelas siswa ({$rosterClass->kelompok}).",
             ]);
         }
 
@@ -1540,7 +1540,7 @@ class SchoolFeatureController extends Controller
             'updated_at' => now(),
         ]);
 
-        return back()->with('status', 'Nilai perkembangan Iqro berhasil disimpan.');
+        return back()->with('status', "Nilai perkembangan Iqro' berhasil disimpan.");
     }
 
     public function storeReport(Request $request): RedirectResponse
@@ -1658,6 +1658,54 @@ class SchoolFeatureController extends Controller
         ]);
 
         return back()->with('status', 'Dokumentasi perkembangan siswa berhasil disimpan.');
+    }
+
+    public function storeProgressMetric(Request $request): RedirectResponse
+    {
+        $user = $this->userFor(['teacher', 'admin']);
+        $data = $request->validate([
+            'id_rombel' => ['required', 'integer', Rule::exists('rombel_siswa', 'id_rombel')],
+            'tanggal' => ['required', 'date', 'before_or_equal:today'],
+            'agama_budi_pekerti' => ['required', 'integer', 'min:0', 'max:100'],
+            'jati_diri' => ['required', 'integer', 'min:0', 'max:100'],
+            'literasi_steam' => ['required', 'integer', 'min:0', 'max:100'],
+            'motorik_sosial' => ['required', 'integer', 'min:0', 'max:100'],
+            'catatan' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        if ($user->role === 'teacher') {
+            $this->assertTeacherRoster($this->teacherId($user), (int) $data['id_rombel']);
+        }
+
+        DB::table('grafik_perkembangan')->insert([
+            'id_rombel' => (int) $data['id_rombel'],
+            'tanggal' => $data['tanggal'],
+            'agama_budi_pekerti' => (int) $data['agama_budi_pekerti'],
+            'jati_diri' => (int) $data['jati_diri'],
+            'literasi_steam' => (int) $data['literasi_steam'],
+            'motorik_sosial' => (int) $data['motorik_sosial'],
+            'catatan' => $data['catatan'] ?? null,
+            'id_user_pencatat' => $user->getKey(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('status', 'Data grafik perkembangan siswa berhasil disimpan.');
+    }
+
+    public function destroyProgressMetric(int $entryId): RedirectResponse
+    {
+        $user = $this->userFor(['teacher', 'admin']);
+        $entry = DB::table('grafik_perkembangan')->where('id', $entryId)->first();
+        abort_unless($entry !== null, 404);
+
+        if ($user->role === 'teacher') {
+            $this->assertTeacherRoster($this->teacherId($user), (int) $entry->id_rombel);
+        }
+
+        DB::table('grafik_perkembangan')->where('id', $entryId)->delete();
+
+        return back()->with('status', 'Data grafik perkembangan berhasil dihapus.');
     }
 
     public function storeActivity(Request $request): RedirectResponse

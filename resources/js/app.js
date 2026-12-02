@@ -533,9 +533,10 @@ document.querySelectorAll('[data-record-search]').forEach((input) => {
     });
 });
 
-/* Pencarian otomatis untuk semua <select> panjang (>= 5 opsi) */
-document.querySelectorAll('.database-action-panel select, .registration-form select').forEach((select) => {
-    if (select.dataset.searchableInitialized === '1' || select.multiple || select.options.length < 5) {
+/* Pencarian otomatis untuk semua <select> panjang (>= 5 opsi) atau bertanda data-searchable-select */
+document.querySelectorAll('.database-action-panel select, .registration-form select, select[data-searchable-select]').forEach((select) => {
+    const forceSearch = select.hasAttribute('data-searchable-select');
+    if (select.dataset.searchableInitialized === '1' || select.multiple || (!forceSearch && select.options.length < 5)) {
         return;
     }
     select.dataset.searchableInitialized = '1';
@@ -557,7 +558,7 @@ document.querySelectorAll('.database-action-panel select, .registration-form sel
     const searchInput = document.createElement('input');
     searchInput.type = 'search';
     searchInput.className = 'searchable-select-input';
-    searchInput.placeholder = 'Ketik untuk mencari pilihan...';
+    searchInput.placeholder = select.dataset.searchPlaceholder || 'Ketik untuk mencari pilihan...';
     searchInput.setAttribute('aria-label', 'Cari pilihan');
 
     const countBadge = document.createElement('span');
@@ -2108,4 +2109,514 @@ document.querySelectorAll('[data-activity-upload-form]').forEach((form) => {
     };
     syncAction();
     select.addEventListener('change', syncAction);
+});
+
+document.querySelectorAll('[data-parent-progress-charts]').forEach((section) => {
+    const chartsUrl = section.dataset.chartsUrl;
+    const childSelect = section.querySelector('[data-charts-child-select]');
+    const refreshBtn = section.querySelector('[data-charts-refresh]');
+    const updatedAtEl = section.querySelector('[data-charts-updated-at]');
+
+    const attendanceHost = section.querySelector('[data-chart-attendance]');
+    const attendanceLegend = section.querySelector('[data-chart-attendance-legend]');
+    const attendanceSub = section.querySelector('[data-chart-attendance-subtitle]');
+
+    const iqroHost = section.querySelector('[data-chart-iqro]');
+    const iqroLegend = section.querySelector('[data-chart-iqro-legend]');
+    const iqroSub = section.querySelector('[data-chart-iqro-subtitle]');
+
+    const tasksHost = section.querySelector('[data-chart-tasks]');
+    const tasksSub = section.querySelector('[data-chart-tasks-subtitle]');
+    const portfolioNote = section.querySelector('[data-chart-portfolio-note]');
+
+    const aspectsHost = section.querySelector('[data-chart-aspects]');
+    const aspectsSub = section.querySelector('[data-chart-aspects-subtitle]');
+    const aspectsNote = section.querySelector('[data-chart-aspects-note]');
+
+    const textStatsStatus = section.querySelector('[data-text-stats-status]');
+    const textStatsSummary = section.querySelector('[data-text-stats-summary]');
+    const textStatsList = section.querySelector('[data-text-stats-list]');
+
+    let payload = null;
+    try {
+        payload = JSON.parse(section.dataset.initialCharts || '{}');
+    } catch {
+        payload = { children: [] };
+    }
+
+    const escapeHtml = (value) => String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    const renderAttendanceChart = (child) => {
+        const series = child.attendance?.series || [];
+        const totals = child.attendance?.totals || { hadir: 0, izin: 0, sakit: 0, alfa: 0 };
+        const hasAny = series.some((item) => item.total > 0);
+        if (attendanceSub) {
+            attendanceSub.textContent = `${child.nama_lengkap} · ${child.nama_kelas}`;
+        }
+
+        if (!hasAny) {
+            attendanceHost.innerHTML = '<div class="parent-chart-empty">Belum ada catatan kehadiran dalam 6 bulan terakhir.</div>';
+        } else {
+            const width = 320;
+            const height = 148;
+            const padL = 28;
+            const padR = 14;
+            const padT = 16;
+            const padB = 26;
+            const plotW = width - padL - padR;
+            const plotH = height - padT - padB;
+            const stepX = series.length > 1 ? plotW / (series.length - 1) : 0;
+
+            const points = series.map((item, idx) => {
+                const val = item.percent === null ? 0 : Math.max(0, Math.min(100, Number(item.percent)));
+                const x = padL + idx * stepX;
+                const y = padT + plotH - (val / 100) * plotH;
+                return { ...item, x, y, val };
+            });
+
+            const linePath = points.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+            const areaPath = `${linePath} L ${points[points.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${points[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
+
+            const gridLines = [0, 50, 100].map((v) => {
+                const gy = padT + plotH - (v / 100) * plotH;
+                return `<line x1="${padL}" y1="${gy}" x2="${width - padR}" y2="${gy}" stroke="#e3edf7" stroke-dasharray="3 3" />
+                        <text x="${padL - 5}" y="${gy + 3}" text-anchor="end" font-size="9" fill="#7b8fa3">${v}%</text>`;
+            }).join('');
+
+            const dots = points.map((p) => `
+                <g>
+                    <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="${p.total > 0 ? '#2876df' : '#cbd5e1'}" stroke="#ffffff" stroke-width="1.5">
+                        <title>${escapeHtml(p.label)}: ${p.total > 0 ? `${p.val}% (${p.hadir}/${p.total} hari hadir)` : 'Belum ada data'}</title>
+                    </circle>
+                    <text x="${p.x.toFixed(1)}" y="${height - 7}" text-anchor="middle" font-size="9" fill="#526b81">${escapeHtml(p.label)}</text>
+                </g>
+            `).join('');
+
+            attendanceHost.innerHTML = `
+                <svg class="parent-chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Grafik tren kehadiran bulanan">
+                    <defs>
+                        <linearGradient id="attAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#2876df" stop-opacity="0.28"/>
+                            <stop offset="100%" stop-color="#2876df" stop-opacity="0.02"/>
+                        </linearGradient>
+                    </defs>
+                    ${gridLines}
+                    <path d="${areaPath}" fill="url(#attAreaGrad)" />
+                    <path d="${linePath}" fill="none" stroke="#2876df" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+                    ${dots}
+                </svg>
+            `;
+        }
+
+        attendanceLegend.innerHTML = `
+            <span class="parent-chart-pill"><i style="background:#16a34a"></i>Hadir: ${totals.hadir}</span>
+            <span class="parent-chart-pill"><i style="background:#2876df"></i>Izin: ${totals.izin}</span>
+            <span class="parent-chart-pill"><i style="background:#f59e0b"></i>Sakit: ${totals.sakit}</span>
+            <span class="parent-chart-pill"><i style="background:#dc2626"></i>Alfa: ${totals.alfa}</span>
+        `;
+    };
+
+    const renderIqroChart = (child) => {
+        const iqro = child.iqro || { counts: { BSB: 0, BSH: 0, MB: 0, BB: 0 }, total: 0, average: 0 };
+        if (iqroSub) {
+            iqroSub.textContent = iqro.total > 0
+                ? `Rata-rata capaian: ${iqro.average}% (${iqro.total} indikator dinilai)`
+                : 'Distribusi skala BB · MB · BSH · BSB';
+        }
+
+        if (iqro.total === 0) {
+            iqroHost.innerHTML = '<div class="parent-chart-empty">Belum ada penilaian indikator Iqro\' yang tercatat.</div>';
+            iqroLegend.innerHTML = '';
+            return;
+        }
+
+        const levels = [
+            { key: 'BSB', label: 'BSB', color: '#16a34a', desc: 'Sangat Baik' },
+            { key: 'BSH', label: 'BSH', color: '#2876df', desc: 'Sesuai Harapan' },
+            { key: 'MB', label: 'MB', color: '#f59e0b', desc: 'Mulai Berkembang' },
+            { key: 'BB', label: 'BB', color: '#dc2626', desc: 'Belum Berkembang' },
+        ];
+
+        iqroHost.innerHTML = `<div class="parent-iqro-bars">${levels.map((lvl) => {
+            const count = Number(iqro.counts[lvl.key] || 0);
+            const pct = iqro.total > 0 ? Math.round((count / iqro.total) * 100) : 0;
+            return `
+                <div class="parent-iqro-bar-row" title="${lvl.desc}: ${count} indikator (${pct}%)">
+                    <span>${lvl.label}</span>
+                    <div class="parent-iqro-track">
+                        <div class="parent-iqro-fill" style="width:${pct}%; background:${lvl.color};"></div>
+                    </div>
+                    <span style="text-align:right;">${count}</span>
+                </div>
+            `;
+        }).join('')}</div>`;
+
+        iqroLegend.innerHTML = levels.map((lvl) =>
+            `<span class="parent-chart-pill"><i style="background:${lvl.color}"></i>${lvl.label}: ${lvl.desc}</span>`
+        ).join('');
+    };
+
+    const renderTasksChart = (child) => {
+        const tasks = child.tasks || { total: 0, graded: 0, submitted: 0, pending: 0 };
+        const portfolio = child.portfolio || { count: 0, latestDate: null, latestNote: null };
+        const done = tasks.graded + tasks.submitted;
+        const pct = tasks.total > 0 ? Math.round((done / tasks.total) * 100) : 0;
+
+        if (tasksSub) {
+            tasksSub.textContent = tasks.total > 0
+                ? `${done} dari ${tasks.total} tugas terkumpul (${pct}%)`
+                : 'Belum ada tugas di kelas ini';
+        }
+
+        const radius = 40;
+        const circumference = 2 * Math.PI * radius;
+        const dashOffset = circumference * (1 - pct / 100);
+
+        tasksHost.innerHTML = `
+            <div class="parent-donut-wrap">
+                <svg width="104" height="104" viewBox="0 0 104 104" role="img" aria-label="Progres penyelesaian tugas ${pct}%">
+                    <circle cx="52" cy="52" r="${radius}" fill="none" stroke="#e6eef7" stroke-width="11" />
+                    <circle cx="52" cy="52" r="${radius}" fill="none" stroke="#2876df" stroke-width="11"
+                        stroke-linecap="round"
+                        stroke-dasharray="${circumference.toFixed(1)}"
+                        stroke-dashoffset="${dashOffset.toFixed(1)}"
+                        transform="rotate(-90 52 52)" />
+                    <text x="52" y="56" text-anchor="middle" font-size="16" font-weight="800" fill="#102c4c">${pct}%</text>
+                </svg>
+                <div class="parent-donut-stats">
+                    <span><strong style="color:#16a34a;">${tasks.graded}</strong> tugas sudah dinilai</span>
+                    <span><strong style="color:#2876df;">${tasks.submitted}</strong> menunggu penilaian</span>
+                    <span><strong style="color:#f59e0b;">${tasks.pending}</strong> belum dikumpulkan</span>
+                    <span><strong style="color:#102c4c;">${portfolio.count}</strong> catatan portofolio</span>
+                </div>
+            </div>
+        `;
+
+        if (portfolio.latestNote) {
+            portfolioNote.innerHTML = `<strong>Catatan terbaru (${escapeHtml(portfolio.latestDate)}):</strong> ${escapeHtml(portfolio.latestNote)}`;
+        } else {
+            portfolioNote.textContent = 'Belum ada catatan portofolio perkembangan terbaru dari guru.';
+        }
+    };
+
+    const renderAspectsChart = (child) => {
+        if (!aspectsHost) {
+            return;
+        }
+        const aspects = child.aspects || { latest: null, history: [] };
+        const latest = aspects.latest;
+        const history = aspects.history || [];
+
+        if (!latest) {
+            if (aspectsSub) {
+                aspectsSub.textContent = `${child.nama_lengkap} · Belum ada data penilaian aspek dari guru`;
+            }
+            aspectsHost.innerHTML = '<div class="parent-chart-empty">Belum ada data grafik perkembangan aspek yang diinput guru. Setelah guru mengisi di menu Perkembangan Siswa, grafik akan tampil otomatis di sini.</div>';
+            if (aspectsNote) {
+                aspectsNote.hidden = true;
+            }
+            return;
+        }
+
+        if (aspectsSub) {
+            aspectsSub.textContent = `${child.nama_lengkap} · Penilaian terakhir ${latest.tanggal} · Rata-rata ${latest.average}/100`;
+        }
+
+        const metrics = [
+            { key: 'agama_budi_pekerti', label: 'Agama & Budi Pekerti', color: '#16a34a' },
+            { key: 'jati_diri', label: 'Jati Diri', color: '#2876df' },
+            { key: 'literasi_steam', label: 'Literasi & STEAM', color: '#8b5cf6' },
+            { key: 'motorik_sosial', label: 'Motorik & Sosial', color: '#f59e0b' },
+        ];
+
+        const barsHtml = `<div class="parent-iqro-bars">${metrics.map((m) => {
+            const val = Math.max(0, Math.min(100, Number(latest[m.key] || 0)));
+            return `
+                <div class="parent-iqro-bar-row" style="grid-template-columns: 145px 1fr 38px;" title="${m.label}: ${val}/100">
+                    <span>${m.label}</span>
+                    <div class="parent-iqro-track">
+                        <div class="parent-iqro-fill" style="width:${val}%; background:${m.color};"></div>
+                    </div>
+                    <span style="text-align:right;">${val}</span>
+                </div>
+            `;
+        }).join('')}</div>`;
+
+        let trendHtml = '';
+        if (history.length > 0) {
+            const width = 320;
+            const height = 132;
+            const padL = 28;
+            const padR = 16;
+            const padT = 16;
+            const padB = 24;
+            const plotW = width - padL - padR;
+            const plotH = height - padT - padB;
+            const stepX = history.length > 1 ? plotW / (history.length - 1) : 0;
+
+            const pts = history.map((h, idx) => {
+                const x = history.length === 1 ? padL + plotW / 2 : padL + idx * stepX;
+                const y = padT + plotH - (Math.max(0, Math.min(100, Number(h.average))) / 100) * plotH;
+                return { ...h, x, y };
+            });
+
+            const linePath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+            const grid = [0, 50, 100].map((v) => {
+                const gy = padT + plotH - (v / 100) * plotH;
+                return `<line x1="${padL}" y1="${gy}" x2="${width - padR}" y2="${gy}" stroke="#e3edf7" stroke-dasharray="3 3" />
+                        <text x="${padL - 5}" y="${gy + 3}" text-anchor="end" font-size="9" fill="#7b8fa3">${v}</text>`;
+            }).join('');
+
+            const dots = pts.map((p) => `
+                <g>
+                    <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.5" fill="#16a34a" stroke="#ffffff" stroke-width="1.5">
+                        <title>${escapeHtml(p.tanggal)}: Rata-rata ${p.average}/100</title>
+                    </circle>
+                    <text x="${p.x.toFixed(1)}" y="${height - 6}" text-anchor="middle" font-size="8.5" fill="#526b81">${escapeHtml(p.tanggal.slice(5))}</text>
+                </g>
+            `).join('');
+
+            trendHtml = `
+                <svg class="parent-chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Tren rata-rata perkembangan aspek anak">
+                    ${grid}
+                    ${history.length > 1 ? `<path d="${linePath}" fill="none" stroke="#16a34a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />` : ''}
+                    ${dots}
+                </svg>
+            `;
+        }
+
+        aspectsHost.innerHTML = `<div class="parent-aspects-layout">${barsHtml}<div>${trendHtml}</div></div>`;
+
+        if (aspectsNote) {
+            if (latest.catatan) {
+                aspectsNote.hidden = false;
+                aspectsNote.innerHTML = `<strong>Catatan guru (${escapeHtml(latest.tanggal)}):</strong> ${escapeHtml(latest.catatan)}`;
+            } else {
+                aspectsNote.hidden = true;
+            }
+        }
+    };
+
+    const renderTextStats = (child) => {
+        if (!textStatsSummary || !textStatsList) {
+            return;
+        }
+        const totals = child.attendance?.totals || { hadir: 0, izin: 0, sakit: 0, alfa: 0 };
+        const totalAttDays = totals.hadir + totals.izin + totals.sakit + totals.alfa;
+        const attPercent = totalAttDays > 0 ? ((totals.hadir / totalAttDays) * 100).toFixed(1) : null;
+
+        const latest = child.aspects?.latest || null;
+        const iqro = child.iqro || { counts: { BSB: 0, BSH: 0, MB: 0, BB: 0 }, total: 0, average: 0 };
+        const tasks = child.tasks || { total: 0, graded: 0, submitted: 0, pending: 0 };
+        const portfolio = child.portfolio || { count: 0, latestDate: null, latestNote: null };
+        const doneTasks = tasks.graded + tasks.submitted;
+        const taskPct = tasks.total > 0 ? Math.round((doneTasks / tasks.total) * 100) : 0;
+
+        const aspectScore = latest ? Number(latest.average) : null;
+        const statusLabel = aspectScore === null
+            ? (attPercent !== null && Number(attPercent) >= 85 ? 'Aktif & Terpantau' : 'Terpantau Real-Time')
+            : (aspectScore >= 85 ? 'Perkembangan Sangat Baik' : (aspectScore >= 70 ? 'Berkembang Baik' : (aspectScore >= 55 ? 'Cukup Berkembang' : 'Perlu Pendampingan')));
+
+        if (textStatsStatus) {
+            textStatsStatus.textContent = statusLabel;
+        }
+
+        const attSentence = attPercent !== null
+            ? `tingkat kehadiran mencapai <strong>${attPercent}%</strong> (${totals.hadir} hadir dari ${totalAttDays} hari tercatat)`
+            : 'belum memiliki catatan kehadiran dalam 6 bulan terakhir';
+
+        const aspectSentence = latest
+            ? `rata-rata perkembangan 4 aspek anak bernilai <strong>${latest.average}/100</strong> (penilaian ${escapeHtml(latest.tanggal)})`
+            : 'belum memiliki skor penilaian aspek dari guru';
+
+        const iqroSentence = iqro.total > 0
+            ? `capaian Nilai Iqro' rata-rata <strong>${iqro.average}%</strong> dari ${iqro.total} indikator`
+            : 'belum ada penilaian indikator Iqro\'';
+
+        const taskSentence = tasks.total > 0
+            ? `penyelesaian tugas <strong>${doneTasks} dari ${tasks.total} tugas (${taskPct}%)</strong>`
+            : 'belum ada tugas kelas yang diberikan';
+
+        textStatsSummary.innerHTML = `<strong>${escapeHtml(child.nama_lengkap)}</strong> (Kelas <strong>${escapeHtml(child.nama_kelas)}</strong>, Kelompok <strong>${escapeHtml(child.kelompok)}</strong>) saat ini memiliki ${attSentence}, ${aspectSentence}, ${iqroSentence}, serta ${taskSentence} dengan <strong>${portfolio.count}</strong> dokumentasi portofolio.`;
+
+        const aspectDetail = latest
+            ? `Agama &amp; Budi Pekerti: <strong>${latest.agama_budi_pekerti}</strong>, Jati Diri: <strong>${latest.jati_diri}</strong>, Literasi &amp; STEAM: <strong>${latest.literasi_steam}</strong>, Motorik &amp; Sosial: <strong>${latest.motorik_sosial}</strong>.`
+            : 'Belum ada input data grafik aspek perkembangan dari guru.';
+
+        const attDetail = totalAttDays > 0
+            ? `Hadir <strong>${totals.hadir}</strong> hari, Izin <strong>${totals.izin}</strong> hari, Sakit <strong>${totals.sakit}</strong> hari, Alfa <strong>${totals.alfa}</strong> hari.`
+            : 'Belum ada data absensi dalam 6 bulan terakhir.';
+
+        const iqroDetail = iqro.total > 0
+            ? `BSB: <strong>${iqro.counts.BSB || 0}</strong>, BSH: <strong>${iqro.counts.BSH || 0}</strong>, MB: <strong>${iqro.counts.MB || 0}</strong>, BB: <strong>${iqro.counts.BB || 0}</strong>.`
+            : 'Belum ada indikator Iqro\' yang dinilai.';
+
+        const taskDetail = `Sudah dinilai: <strong>${tasks.graded}</strong>, Menunggu nilai: <strong>${tasks.submitted}</strong>, Belum dikumpulkan: <strong>${tasks.pending}</strong>, Portofolio: <strong>${portfolio.count}</strong>.`;
+
+        textStatsList.innerHTML = `
+            <li><strong>Aspek Perkembangan:</strong> ${aspectDetail}</li>
+            <li><strong>Kehadiran (6 Bulan):</strong> ${attDetail}</li>
+            <li><strong>Capaian Iqro':</strong> ${iqroDetail}</li>
+            <li><strong>Tugas &amp; Portofolio:</strong> ${taskDetail}</li>
+        `;
+    };
+
+    const renderSelectedChild = () => {
+        const children = payload?.children || [];
+        if (children.length === 0) {
+            return;
+        }
+        const index = Math.min(Number(childSelect?.value || 0), children.length - 1);
+        const child = children[index] || children[0];
+        if (updatedAtEl && payload.updatedAt) {
+            updatedAtEl.textContent = payload.updatedAt;
+        }
+        renderTextStats(child);
+        renderAspectsChart(child);
+        renderAttendanceChart(child);
+        renderIqroChart(child);
+        renderTasksChart(child);
+    };
+
+    const fetchLatest = async () => {
+        if (!chartsUrl) {
+            return;
+        }
+        if (refreshBtn) {
+            refreshBtn.disabled = true;
+            refreshBtn.textContent = 'Memuat...';
+        }
+        try {
+            const response = await fetch(chartsUrl, {
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                credentials: 'same-origin',
+            });
+            if (response.ok) {
+                payload = await response.json();
+                renderSelectedChild();
+            }
+        } catch (error) {
+            console.error('Gagal memperbarui grafik perkembangan.', error);
+        } finally {
+            if (refreshBtn) {
+                refreshBtn.disabled = false;
+                refreshBtn.textContent = 'Perbarui';
+            }
+        }
+    };
+
+    renderSelectedChild();
+    childSelect?.addEventListener('change', renderSelectedChild);
+    refreshBtn?.addEventListener('click', fetchLatest);
+
+    window.setInterval(() => {
+        if (!document.hidden) {
+            fetchLatest();
+        }
+    }, 30000);
+});
+
+/* Filter langsung Detail isi rapor berdasarkan pilihan Nama / No. siswa */
+document.querySelectorAll('[data-rapor-detail-panel]').forEach((panel) => {
+    const filterSelect = panel.querySelector('[data-rapor-filter-select]');
+    const items = [...panel.querySelectorAll('[data-rapor-item]')];
+    const emptyState = panel.querySelector('[data-rapor-filter-empty]');
+
+    if (!filterSelect || items.length === 0) {
+        return;
+    }
+
+    const applyFilter = () => {
+        const selectedStudentId = filterSelect.value;
+        let visibleCount = 0;
+
+        items.forEach((item) => {
+            const matches = !selectedStudentId || item.dataset.siswaId === selectedStudentId;
+            item.hidden = !matches;
+            if (matches) {
+                visibleCount += 1;
+                if (selectedStudentId && item.tagName === 'DETAILS') {
+                    item.open = true;
+                }
+            }
+        });
+
+        if (emptyState) {
+            emptyState.hidden = visibleCount > 0;
+        }
+    };
+
+    filterSelect.addEventListener('change', applyFilter);
+    applyFilter();
+});
+
+/* Auto-fill form Susun rapor ketika memilih siswa + semester yang sudah punya rapor */
+document.querySelectorAll('[data-rapor-autofill-form]').forEach((form) => {
+    let existingReports = {};
+    try {
+        existingReports = JSON.parse(form.dataset.existingReports || '{}');
+    } catch {
+        existingReports = {};
+    }
+
+    const rombelSelect = form.querySelector('select[name="id_rombel"]');
+    const semesterSelect = form.querySelector('select[name="semester"]');
+    const statusHint = form.querySelector('[data-rapor-autofill-status]');
+    const tanggalInput = form.querySelector('input[name="tanggal_rapor"]');
+    const tinggiInput = form.querySelector('input[name="tinggi_badan"]');
+    const beratInput = form.querySelector('input[name="berat_badan"]');
+    const guruIqroSelect = form.querySelector('select[name="id_guru_iqro"]');
+    const agamaInput = form.querySelector('textarea[name="narasi_agama_budi_pekerti"]');
+    const jatiDiriInput = form.querySelector('textarea[name="narasi_jati_diri"]');
+    const steamInput = form.querySelector('textarea[name="narasi_literasi_steam"]');
+    const p5Input = form.querySelector('textarea[name="narasi_p5"]');
+
+    if (!rombelSelect || !semesterSelect) {
+        return;
+    }
+
+    const defaultTanggal = tanggalInput?.value || '';
+
+    const syncExistingReport = () => {
+        const key = `${rombelSelect.value}:${semesterSelect.value}`;
+        const existing = existingReports[key];
+
+        if (existing) {
+            if (tanggalInput) tanggalInput.value = existing.tanggal_rapor || defaultTanggal;
+            if (tinggiInput) tinggiInput.value = existing.tinggi_badan ?? '';
+            if (beratInput) beratInput.value = existing.berat_badan ?? '';
+            if (guruIqroSelect) guruIqroSelect.value = existing.id_guru_iqro ? String(existing.id_guru_iqro) : '';
+            if (agamaInput) agamaInput.value = existing.narasi_agama_budi_pekerti ?? '';
+            if (jatiDiriInput) jatiDiriInput.value = existing.narasi_jati_diri ?? '';
+            if (steamInput) steamInput.value = existing.narasi_literasi_steam ?? '';
+            if (p5Input) p5Input.value = existing.narasi_p5 ?? '';
+
+            if (statusHint) {
+                statusHint.textContent = `Data rapor Semester ${semesterSelect.value} untuk siswa ini sudah tersedia dan otomatis dimuat — cukup ubah bagian yang diperlukan.`;
+                statusHint.hidden = false;
+            }
+        } else {
+            if (tanggalInput) tanggalInput.value = defaultTanggal;
+            if (tinggiInput) tinggiInput.value = '';
+            if (beratInput) beratInput.value = '';
+            if (guruIqroSelect) guruIqroSelect.value = '';
+            if (agamaInput) agamaInput.value = '';
+            if (jatiDiriInput) jatiDiriInput.value = '';
+            if (steamInput) steamInput.value = '';
+            if (p5Input) p5Input.value = '';
+
+            if (statusHint) {
+                statusHint.textContent = '';
+                statusHint.hidden = true;
+            }
+        }
+    };
+
+    rombelSelect.addEventListener('change', syncExistingReport);
+    semesterSelect.addEventListener('change', syncExistingReport);
+    syncExistingReport();
 });
