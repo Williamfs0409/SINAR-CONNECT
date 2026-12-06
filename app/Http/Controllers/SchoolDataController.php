@@ -697,6 +697,161 @@ class SchoolDataController extends Controller
         ]);
     }
 
+    public function printReport(Request $request, int $report): View
+    {
+        $user = auth()->user();
+        abort_unless($user instanceof User, 403);
+
+        $role = $user->role;
+        abort_unless(in_array($role, ['admin', 'principal', 'teacher', 'parent'], true), 403);
+        $scope = $this->scopeFor($user, $role);
+
+        $reportRow = DB::table('v_rapor_lengkap as vr')
+            ->where('vr.id_rapor', $report)
+            ->first();
+        abort_unless($reportRow !== null, 404);
+
+        if ($role === 'parent') {
+            abort_unless(in_array((int) $reportRow->id_siswa, $scope['studentIds'], true), 403);
+        } elseif ($role === 'teacher') {
+            abort_unless(in_array((int) $reportRow->id_rombel, $scope['rosterIds'], true), 403);
+        }
+
+        $student = Schema::hasTable('siswa')
+            ? DB::table('siswa')->where('id_siswa', $reportRow->id_siswa)->first()
+            : null;
+        $family = ($student && ! empty($student->id_keluarga) && Schema::hasTable('keluarga'))
+            ? DB::table('keluarga')->where('id_keluarga', $student->id_keluarga)->first()
+            : null;
+
+        $guardians = collect();
+        if ($family && Schema::hasTable('wali')) {
+            $guardians = DB::table('wali')
+                ->where('id_keluarga', $family->id_keluarga)
+                ->get()
+                ->keyBy('hubungan');
+        }
+
+        $iqroRows = Schema::hasTable('v_rapor_iqro')
+            ? DB::table('v_rapor_iqro')
+                ->where('id_rombel', $reportRow->id_rombel)
+                ->orderBy('urutan')
+                ->get()
+            : collect();
+        $iqroByCategory = $iqroRows->groupBy(fn ($row) => $row->kategori ?: 'Indikator Iqro\'');
+
+        $portfolios = Schema::hasTable('portofolio')
+            ? DB::table('portofolio')
+                ->where('id_rombel', $reportRow->id_rombel)
+                ->orderBy('tanggal')
+                ->get()
+            : collect();
+
+        $principalName = $reportRow->kepala_sekolah ?? null;
+        if (! $principalName && Schema::hasTable('guru')) {
+            $kepsek = DB::table('guru')
+                ->where('jabatan', 'Kepala Sekolah')
+                ->when(Schema::hasColumn('guru', 'status'), fn ($q) => $q->where('status', 'Aktif'))
+                ->first();
+            if ($kepsek) {
+                $principalName = trim(($kepsek->nama_lengkap ?? '').(! empty($kepsek->gelar_belakang) ? ', '.$kepsek->gelar_belakang : ''));
+            }
+        }
+
+        $sectionFilter = (string) $request->query('bagian', 'semua');
+        if (! in_array($sectionFilter, ['semua', 'sampul', 'narasi', 'portofolio', 'iqro'], true)) {
+            $sectionFilter = 'semua';
+        }
+
+        return view('dashboard.print.rapor', [
+            'report' => $reportRow,
+            'student' => $student,
+            'family' => $family,
+            'guardians' => $guardians,
+            'iqroByCategory' => $iqroByCategory,
+            'portfolios' => $portfolios,
+            'principalName' => $principalName ?: 'Sri Hariati, S.Pt., S.Pd.AUD',
+            'sectionFilter' => $sectionFilter,
+        ]);
+    }
+
+    public function printPayment(int $payment): View
+    {
+        $user = auth()->user();
+        abort_unless($user instanceof User, 403);
+
+        $role = $user->role;
+        abort_unless(in_array($role, ['admin', 'principal', 'parent'], true), 403);
+        $scope = $this->scopeFor($user, $role);
+
+        $paymentRow = Schema::hasTable('v_pembayaran_detail')
+            ? DB::table('v_pembayaran_detail')->where('id_pembayaran', $payment)->first()
+            : DB::table('pembayaran')->where('id_pembayaran', $payment)->first();
+        abort_unless($paymentRow !== null, 404);
+
+        $allocations = DB::table('alokasi_pembayaran as ap')
+            ->join('tagihan as tg', 'tg.id_tagihan', '=', 'ap.id_tagihan')
+            ->join('rombel_siswa as rs', 'rs.id_rombel', '=', 'tg.id_rombel')
+            ->join('siswa as s', 's.id_siswa', '=', 'rs.id_siswa')
+            ->join('kelas as k', 'k.id_kelas', '=', 'rs.id_kelas')
+            ->join('jenis_biaya as jb', 'jb.id_jenis_biaya', '=', 'tg.id_jenis_biaya')
+            ->leftJoin('kegiatan as kg', 'kg.id_kegiatan', '=', 'tg.id_kegiatan')
+            ->where('ap.id_pembayaran', $payment)
+            ->select([
+                'ap.jumlah',
+                'tg.periode',
+                'jb.nama as jenis_biaya',
+                'kg.nama_kegiatan',
+                's.id_siswa',
+                's.nama_lengkap',
+                'k.nama_kelas',
+                'k.kelompok',
+            ])
+            ->get();
+
+        if ($role === 'parent') {
+            $studentIdsInPayment = $allocations->pluck('id_siswa')->map(fn ($id) => (int) $id)->all();
+            $allowed = array_intersect($studentIdsInPayment, $scope['studentIds']);
+            abort_unless($allowed !== [], 403);
+        }
+
+        $totalAmount = (float) ($paymentRow->total_bayar ?? $allocations->sum('jumlah'));
+        $receiptNumber = $paymentRow->no_kuitansi
+            ?? ('KWT-'.date('Y', strtotime((string) ($paymentRow->tanggal_bayar ?? 'now'))).'-'.str_pad((string) $payment, 5, '0', STR_PAD_LEFT));
+        $studentNames = $allocations->pluck('nama_lengkap')->unique()->implode(', ');
+        $classNames = $allocations->map(fn ($a) => trim(($a->kelompok ?? '').' '.$a->nama_kelas))->unique()->implode(', ');
+
+        return view('dashboard.print.kuitansi', [
+            'payment' => $paymentRow,
+            'allocations' => $allocations,
+            'receiptNumber' => $receiptNumber,
+            'totalAmount' => $totalAmount,
+            'amountInWords' => trim($this->terbilang((int) round($totalAmount))).' Rupiah',
+            'studentNames' => $studentNames ?: '—',
+            'classNames' => $classNames ?: '—',
+        ]);
+    }
+
+    private function terbilang(int $number): string
+    {
+        if ($number === 0) {
+            return 'Nol';
+        }
+        $words = ['', 'Satu', 'Dua', 'Tiga', 'Empat', 'Lima', 'Enam', 'Tujuh', 'Delapan', 'Sembilan', 'Sepuluh', 'Sebelas'];
+
+        return match (true) {
+            $number < 12 => $words[$number],
+            $number < 20 => $this->terbilang($number - 10).' Belas',
+            $number < 100 => trim($this->terbilang(intdiv($number, 10)).' Puluh '.$this->terbilang($number % 10)),
+            $number < 200 => trim('Seratus '.$this->terbilang($number - 100)),
+            $number < 1000 => trim($this->terbilang(intdiv($number, 100)).' Ratus '.$this->terbilang($number % 100)),
+            $number < 2000 => trim('Seribu '.$this->terbilang($number - 1000)),
+            $number < 1000000 => trim($this->terbilang(intdiv($number, 1000)).' Ribu '.$this->terbilang($number % 1000)),
+            $number < 1000000000 => trim($this->terbilang(intdiv($number, 1000000)).' Juta '.$this->terbilang($number % 1000000)),
+            default => number_format($number, 0, ',', '.'),
+        };
+    }
+
     private function actionDataFor(string $section, User $user, string $role, array $scope): array
     {
         $data = [];

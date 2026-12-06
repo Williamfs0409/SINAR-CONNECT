@@ -178,6 +178,8 @@ Route::middleware(['auth', EnsurePasswordChange::class, SetAuditUserContext::cla
         ->name('database.iqro.store');
     Route::post('/dashboard/rapor', [SchoolFeatureController::class, 'storeReport'])
         ->name('database.report.store');
+    Route::get('/dashboard/rapor/{report}/cetak', [SchoolDataController::class, 'printReport'])
+        ->name('database.report.print');
     Route::patch('/dashboard/rapor/{report}/refleksi', [SchoolFeatureController::class, 'updateReportReflection'])
         ->name('database.report.reflection');
     Route::post('/dashboard/portofolio', [SchoolFeatureController::class, 'storePortfolio'])
@@ -220,6 +222,8 @@ Route::middleware(['auth', EnsurePasswordChange::class, SetAuditUserContext::cla
         ->name('database.payment.cancel');
     Route::get('/dashboard/pembayaran/{payment}/bukti', [SchoolFeatureController::class, 'paymentProof'])
         ->name('database.payment.proof');
+    Route::get('/dashboard/pembayaran/{payment}/cetak', [SchoolDataController::class, 'printPayment'])
+        ->name('database.payment.print');
     Route::post('/dashboard/tabungan', [SchoolFeatureController::class, 'storeSavings'])
         ->name('database.savings.store');
     Route::patch('/dashboard/tabungan/{transaction}', [SchoolFeatureController::class, 'updateSavings'])

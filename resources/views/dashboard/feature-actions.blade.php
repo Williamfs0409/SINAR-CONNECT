@@ -1485,6 +1485,10 @@
                         <div class="database-registration-address"><dt>4. Projek Penguatan Profil Pelajar Pancasila (P5)</dt><dd>{{ $detailReport->narasi_p5 ?: 'Belum diisi' }}</dd></div>
                         <div class="database-registration-address"><dt>Refleksi Orang Tua</dt><dd>{{ $detailReport->refleksi_orang_tua ?: 'Belum diisi oleh orang tua' }}</dd></div>
                     </dl>
+                    <div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px;">
+                        <a class="database-button" href="{{ route('database.report.print', ['report' => $detailReport->id_rapor]) }}" target="_blank" rel="noopener">Cetak / PDF Rapor Lengkap</a>
+                        <a class="database-button database-button-secondary" href="{{ route('database.report.print', ['report' => $detailReport->id_rapor, 'bagian' => 'iqro']) }}" target="_blank" rel="noopener">Cetak Rapor Iqro'</a>
+                    </div>
                     @if (in_array($role, ['teacher', 'admin', 'principal'], true))
                         <details class="database-report-inline-editor" style="margin-top: 12px;">
                             <summary class="database-button database-button-secondary" style="display: flex; width: fit-content; margin-left: auto; list-style: none;">Edit rapor</summary>
@@ -1548,6 +1552,10 @@
                         <div class="database-registration-address"><dt>Dasar Literasi &amp; STEAM</dt><dd>{{ $report->narasi_literasi_steam ?: '—' }}</dd></div>
                         <div class="database-registration-address"><dt>Projek Penguatan Profil Pelajar Pancasila (P5)</dt><dd>{{ $report->narasi_p5 ?: '—' }}</dd></div>
                     </dl>
+                    <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px;">
+                        <a class="database-button" href="{{ route('database.report.print', ['report' => $report->id_rapor]) }}" target="_blank" rel="noopener">Cetak / PDF Rapor Lengkap</a>
+                        <a class="database-button database-button-secondary" href="{{ route('database.report.print', ['report' => $report->id_rapor, 'bagian' => 'iqro']) }}" target="_blank" rel="noopener">Cetak Rapor Iqro'</a>
+                    </div>
                 </div>
                 <form method="POST" action="{{ route('database.report.reflection', ['report' => $report->id_rapor]) }}" class="database-action-form">
                     @csrf @method('PATCH')

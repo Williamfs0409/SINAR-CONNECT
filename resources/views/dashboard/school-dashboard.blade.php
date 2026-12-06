@@ -481,7 +481,8 @@
                     @else
                         @php
                             $showActionColumn = (in_array($role, ['admin', 'principal'], true) && in_array($section, ['siswa', 'keluarga', 'pengguna', 'guru', 'kelas', 'tarif', 'diskon-siswa', 'tagihan', 'pembayaran', 'tabungan', 'pendaftaran', 'absensi', 'pembelajaran', 'tugas', 'nilai', 'perkembangan', 'rapor', 'kegiatan'], true))
-                                || ($role === 'teacher' && in_array($section, ['absensi', 'pembelajaran', 'tugas', 'nilai', 'perkembangan', 'rapor', 'kegiatan'], true));
+                                || ($role === 'teacher' && in_array($section, ['absensi', 'pembelajaran', 'tugas', 'nilai', 'perkembangan', 'rapor', 'kegiatan'], true))
+                                || ($role === 'parent' && in_array($section, ['rapor', 'pembayaran'], true));
                         @endphp
                         <div class="database-table-wrap">
                             <table class="database-table">
@@ -816,22 +817,27 @@
                                                         </div>
                                                     @elseif ($section === 'pembayaran' && data_get($record, 'id_pembayaran'))
                                                         <div class="database-row-actions">
-                                                            <details class="database-row-editor">
-                                                                <summary class="database-icon-button" aria-label="Edit pembayaran {{ data_get($record, 'no_kuitansi') }}" title="Edit pembayaran">
-                                                                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
-                                                                </summary>
-                                                                <form method="POST" action="{{ route('database.payment.update', ['payment' => data_get($record, 'id_pembayaran')]) }}" class="database-row-editor-form">
-                                                                    @csrf
-                                                                    @method('PATCH')
-                                                                    <label>Metode<select name="metode" required>
-                                                                        @foreach (['Tunai', 'Transfer', 'QRIS'] as $metodeOpt)
-                                                                            <option value="{{ $metodeOpt }}" @selected(data_get($record, 'metode') === $metodeOpt)>{{ $metodeOpt }}</option>
-                                                                        @endforeach
-                                                                    </select></label>
-                                                                    <label>Catatan<textarea name="catatan" rows="2" maxlength="500">{{ data_get($record, 'catatan') }}</textarea></label>
-                                                                    <button class="database-button database-button-secondary" type="submit">Simpan perubahan</button>
-                                                                </form>
-                                                            </details>
+                                                            <a class="database-icon-button" href="{{ route('database.payment.print', ['payment' => data_get($record, 'id_pembayaran')]) }}" target="_blank" rel="noopener" aria-label="Cetak kuitansi {{ data_get($record, 'no_kuitansi') }}" title="Cetak / PDF Kuitansi">
+                                                                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                                                            </a>
+                                                            @if (in_array($role, ['admin', 'principal'], true))
+                                                                <details class="database-row-editor">
+                                                                    <summary class="database-icon-button" aria-label="Edit pembayaran {{ data_get($record, 'no_kuitansi') }}" title="Edit pembayaran">
+                                                                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
+                                                                    </summary>
+                                                                    <form method="POST" action="{{ route('database.payment.update', ['payment' => data_get($record, 'id_pembayaran')]) }}" class="database-row-editor-form">
+                                                                        @csrf
+                                                                        @method('PATCH')
+                                                                        <label>Metode<select name="metode" required>
+                                                                            @foreach (['Tunai', 'Transfer', 'QRIS'] as $metodeOpt)
+                                                                                <option value="{{ $metodeOpt }}" @selected(data_get($record, 'metode') === $metodeOpt)>{{ $metodeOpt }}</option>
+                                                                            @endforeach
+                                                                        </select></label>
+                                                                        <label>Catatan<textarea name="catatan" rows="2" maxlength="500">{{ data_get($record, 'catatan') }}</textarea></label>
+                                                                        <button class="database-button database-button-secondary" type="submit">Simpan perubahan</button>
+                                                                    </form>
+                                                                </details>
+                                                            @endif
                                                         </div>
                                                     @elseif ($section === 'pendaftaran' && data_get($record, 'id_pendaftaran'))
                                                         <div class="database-row-actions">
@@ -983,25 +989,32 @@
                                                         </div>
                                                     @elseif ($section === 'rapor')
                                                         <div class="database-row-actions">
-                                                            <details class="database-row-editor">
-                                                                <summary class="database-icon-button" aria-label="Edit rapor {{ data_get($record, 'nama_lengkap') }}" title="Edit rapor">
-                                                                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
-                                                                </summary>
-                                                                <form method="POST" action="{{ route('database.report.store') }}" class="database-row-editor-form">
-                                                                    @csrf
-                                                                    <input type="hidden" name="id_rombel" value="{{ data_get($record, 'id_rombel') }}">
-                                                                    <input type="hidden" name="semester" value="{{ data_get($record, 'semester') }}">
-                                                                    <input type="hidden" name="status" value="Final">
-                                                                    <label>Tanggal rapor<input type="date" name="tanggal_rapor" value="{{ data_get($record, 'tanggal_rapor') ?: now()->toDateString() }}"></label>
-                                                                    <label>Tinggi badan (cm)<input type="number" step="0.1" name="tinggi_badan" value="{{ data_get($record, 'tinggi_badan') }}" min="30" max="180"></label>
-                                                                    <label>Berat badan (kg)<input type="number" step="0.1" name="berat_badan" value="{{ data_get($record, 'berat_badan') }}" min="5" max="120"></label>
-                                                                    <label>Agama dan budi pekerti<textarea name="narasi_agama_budi_pekerti" rows="2" required>{{ data_get($record, 'narasi_agama_budi_pekerti') }}</textarea></label>
-                                                                    <label>Jati diri<textarea name="narasi_jati_diri" rows="2" required>{{ data_get($record, 'narasi_jati_diri') }}</textarea></label>
-                                                                    <label>Literasi dan STEAM<textarea name="narasi_literasi_steam" rows="2" required>{{ data_get($record, 'narasi_literasi_steam') }}</textarea></label>
-                                                                    <label>Projek P5<textarea name="narasi_p5" rows="2" required>{{ data_get($record, 'narasi_p5') }}</textarea></label>
-                                                                    <button class="database-button database-button-secondary" type="submit">Simpan perubahan</button>
-                                                                </form>
-                                                            </details>
+                                                            @if (data_get($record, 'id_rapor'))
+                                                                <a class="database-icon-button" href="{{ route('database.report.print', ['report' => data_get($record, 'id_rapor')]) }}" target="_blank" rel="noopener" aria-label="Cetak rapor {{ data_get($record, 'nama_lengkap') }}" title="Cetak / PDF Rapor">
+                                                                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                                                                </a>
+                                                            @endif
+                                                            @if (in_array($role, ['admin', 'principal', 'teacher'], true))
+                                                                <details class="database-row-editor">
+                                                                    <summary class="database-icon-button" aria-label="Edit rapor {{ data_get($record, 'nama_lengkap') }}" title="Edit rapor">
+                                                                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
+                                                                    </summary>
+                                                                    <form method="POST" action="{{ route('database.report.store') }}" class="database-row-editor-form">
+                                                                        @csrf
+                                                                        <input type="hidden" name="id_rombel" value="{{ data_get($record, 'id_rombel') }}">
+                                                                        <input type="hidden" name="semester" value="{{ data_get($record, 'semester') }}">
+                                                                        <input type="hidden" name="status" value="Final">
+                                                                        <label>Tanggal rapor<input type="date" name="tanggal_rapor" value="{{ data_get($record, 'tanggal_rapor') ?: now()->toDateString() }}"></label>
+                                                                        <label>Tinggi badan (cm)<input type="number" step="0.1" name="tinggi_badan" value="{{ data_get($record, 'tinggi_badan') }}" min="30" max="180"></label>
+                                                                        <label>Berat badan (kg)<input type="number" step="0.1" name="berat_badan" value="{{ data_get($record, 'berat_badan') }}" min="5" max="120"></label>
+                                                                        <label>Agama dan budi pekerti<textarea name="narasi_agama_budi_pekerti" rows="2" required>{{ data_get($record, 'narasi_agama_budi_pekerti') }}</textarea></label>
+                                                                        <label>Jati diri<textarea name="narasi_jati_diri" rows="2" required>{{ data_get($record, 'narasi_jati_diri') }}</textarea></label>
+                                                                        <label>Literasi dan STEAM<textarea name="narasi_literasi_steam" rows="2" required>{{ data_get($record, 'narasi_literasi_steam') }}</textarea></label>
+                                                                        <label>Projek P5<textarea name="narasi_p5" rows="2" required>{{ data_get($record, 'narasi_p5') }}</textarea></label>
+                                                                        <button class="database-button database-button-secondary" type="submit">Simpan perubahan</button>
+                                                                    </form>
+                                                                </details>
+                                                            @endif
                                                         </div>
                                                     @endif
                                                 </td>
