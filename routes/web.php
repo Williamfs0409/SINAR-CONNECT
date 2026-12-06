@@ -118,6 +118,8 @@ Route::middleware(['auth', EnsurePasswordChange::class, SetAuditUserContext::cla
         ->name('database.user.profile.update');
     Route::delete('/dashboard/siswa/{student}', [SchoolFeatureController::class, 'destroyStudent'])
         ->name('database.student.destroy');
+    Route::get('/dashboard/siswa/{student}/cetak', [SchoolDataController::class, 'printStudent'])
+        ->name('database.student.print');
     Route::delete('/dashboard/keluarga/{family}', [SchoolFeatureController::class, 'destroyFamily'])
         ->name('database.family.destroy');
     Route::delete('/dashboard/pengguna/{user}', [SchoolFeatureController::class, 'destroyUser'])

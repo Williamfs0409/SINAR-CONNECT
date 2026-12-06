@@ -697,6 +697,69 @@ class SchoolDataController extends Controller
         ]);
     }
 
+    public function printStudent(int $student): View
+    {
+        $user = auth()->user();
+        abort_unless($user instanceof User, 403);
+
+        $role = $user->role;
+        abort_unless(in_array($role, ['admin', 'principal', 'teacher', 'parent'], true), 403);
+        $scope = $this->scopeFor($user, $role);
+
+        if (in_array($role, ['teacher', 'parent'], true)) {
+            abort_unless(in_array($student, $scope['studentIds'], true), 403);
+        }
+
+        $studentRow = DB::table('siswa')->where('id_siswa', $student)->first();
+        abort_unless($studentRow !== null, 404);
+
+        $family = (! empty($studentRow->id_keluarga) && Schema::hasTable('keluarga'))
+            ? DB::table('keluarga')->where('id_keluarga', $studentRow->id_keluarga)->first()
+            : null;
+        $guardians = ($family && Schema::hasTable('wali'))
+            ? DB::table('wali')->where('id_keluarga', $family->id_keluarga)->get()->keyBy('hubungan')
+            : collect();
+        $contacts = ($family && Schema::hasTable('kontak_keluarga'))
+            ? DB::table('kontak_keluarga')->where('id_keluarga', $family->id_keluarga)->orderBy('urutan')->pluck('nomor')
+            : collect();
+
+        $roster = Schema::hasTable('rombel_siswa')
+            ? DB::table('rombel_siswa as r')
+                ->join('kelas as k', 'k.id_kelas', '=', 'r.id_kelas')
+                ->join('tahun_ajaran as ta', 'ta.id_tahun_ajaran', '=', 'k.id_tahun_ajaran')
+                ->where('r.id_siswa', $student)
+                ->orderByDesc(DB::raw("CASE WHEN r.status = 'Aktif' THEN 1 ELSE 0 END"))
+                ->orderByDesc('ta.tahun_mulai')
+                ->first(['r.id_rombel', 'k.id_kelas', 'k.nama_kelas', 'k.kelompok', 'ta.nama as tahun_ajaran'])
+            : null;
+
+        $homeroomTeacher = null;
+        if ($roster && Schema::hasTable('guru_kelas') && Schema::hasTable('guru')) {
+            $guru = DB::table('guru_kelas as gk')
+                ->join('guru as g', 'g.id_guru', '=', 'gk.id_guru')
+                ->where('gk.id_kelas', $roster->id_kelas)
+                ->orderByRaw("CASE WHEN gk.peran = 'Wali Kelas' THEN 0 ELSE 1 END")
+                ->first(['g.nama_lengkap', 'g.gelar_belakang']);
+            if ($guru) {
+                $homeroomTeacher = trim(($guru->nama_lengkap ?? '').(! empty($guru->gelar_belakang) ? ', '.$guru->gelar_belakang : ''));
+            }
+        }
+
+        $hideSensitive = $role === 'teacher';
+        $maskSensitive = $role === 'principal';
+
+        return view('dashboard.print.siswa', [
+            'student' => $studentRow,
+            'family' => $family,
+            'guardians' => $guardians,
+            'contacts' => $contacts,
+            'roster' => $roster,
+            'homeroomTeacher' => $homeroomTeacher,
+            'hideSensitive' => $hideSensitive,
+            'maskSensitive' => $maskSensitive,
+        ]);
+    }
+
     public function printReport(Request $request, int $report): View
     {
         $user = auth()->user();
