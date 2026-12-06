@@ -88,7 +88,7 @@ return new class extends Migration
             [$startYear.'-09-01', $startYear.'-09-10', $startYear.'-09-06 08:45:00', 'Tunai', true],
             [$startYear.'-10-01', $startYear.'-10-10', $startYear.'-10-08 09:20:00', 'Tunai', true],
             [$startYear.'-11-01', $startYear.'-11-10', $startYear.'-11-09 10:05:00', 'Tunai', true],
-            [$startYear.'-12-01', $startYear.'-12-10', null, null, false],
+            [$startYear.'-12-01', $startYear.'-12-10', $startYear.'-12-05 09:30:00', 'Tunai', true],
         ];
 
         foreach ($months as [$periode, $dueDate, $paidAt, $method, $shouldPay]) {
