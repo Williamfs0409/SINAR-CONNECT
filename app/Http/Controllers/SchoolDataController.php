@@ -2451,6 +2451,7 @@ class SchoolDataController extends Controller
         $query = DB::table('v_pembayaran_detail as v')
             ->join('pembayaran as p', 'p.id_pembayaran', '=', 'v.id_pembayaran')
             ->select([
+                'v.id_pembayaran',
                 'v.no_kuitansi',
                 'v.tanggal_bayar',
                 'v.metode',
@@ -2535,6 +2536,7 @@ class SchoolDataController extends Controller
             ->join('siswa as s', 's.id_siswa', '=', 'r.id_siswa')
             ->whereIn('r.id_siswa', $scope['studentIds'])
             ->select([
+                'p.id_pembayaran',
                 DB::raw("{$receiptExpr} as no_kuitansi"),
                 DB::raw("{$studentConcat} as nama_siswa"),
                 'p.tanggal_bayar',
