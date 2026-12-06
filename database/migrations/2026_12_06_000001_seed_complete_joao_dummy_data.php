@@ -240,18 +240,18 @@ return new class extends Migration
         // 6. Portofolio bulanan (minimal 3 entri)
         if (Schema::hasTable('portofolio') && DB::table('portofolio')->where('id_rombel', $rombelId)->count() < 3) {
             $portfolioItems = [
-                [now('Asia/Jakarta')->subMonths(2)->startOfMonth()->addDays(10)->toDateString(), 'Pada kegiatan ini Joao sedang mewarnai pohon berwarna hijau dan mengenal bentuk geometri dengan sangat antusias dan kreatif.'],
-                [now('Asia/Jakarta')->subMonth()->startOfMonth()->addDays(12)->toDateString(), 'Joao dan teman-teman melakukan eksperimen sains sederhana bersama guru. Joao aktif bertanya dan mampu bekerja sama dengan baik.'],
-                [now('Asia/Jakarta')->subDays(3)->toDateString(), 'Joao menunjukkan kemandirian saat merapikan alat bermain, berani bercerita di depan kelas, dan lancar melafalkan doa harian.'],
+                [now('Asia/Jakarta')->subMonths(2)->startOfMonth()->addDays(10)->toDateString(), 'portofolio/portfolio-demo-1.jpg', 'Pada kegiatan ini Joao sedang mewarnai pohon berwarna hijau dan mengenal bentuk geometri dengan sangat antusias dan kreatif.'],
+                [now('Asia/Jakarta')->subMonth()->startOfMonth()->addDays(12)->toDateString(), 'portofolio/portfolio-demo-2.jpg', 'Joao dan teman-teman melakukan eksperimen sains sederhana bersama guru. Joao aktif bertanya dan mampu bekerja sama dengan baik.'],
+                [now('Asia/Jakarta')->subDays(3)->toDateString(), 'portofolio/portfolio-demo-3.jpg', 'Joao menunjukkan kemandirian saat merapikan alat bermain, berani bercerita di depan kelas, dan lancar melafalkan doa harian.'],
             ];
-            foreach ($portfolioItems as [$tgl, $narasi]) {
+            foreach ($portfolioItems as [$tgl, $fotoPath, $narasi]) {
                 if (DB::table('portofolio')->where('id_rombel', $rombelId)->where('tanggal', $tgl)->exists()) {
                     continue;
                 }
                 DB::table('portofolio')->insert([
                     'id_rombel' => $rombelId,
                     'tanggal' => $tgl,
-                    'foto' => 'portofolio/sample-portofolio.png',
+                    'foto' => $fotoPath,
                     'narasi' => $narasi,
                     'id_guru' => $teacherId,
                     'created_at' => now(),

@@ -341,8 +341,9 @@
         }
         .portfolio-card img {
             width: 100%;
-            height: 150px;
+            height: 175px;
             object-fit: cover;
+            object-position: center;
             display: block;
             border-bottom: 1px solid var(--border);
         }

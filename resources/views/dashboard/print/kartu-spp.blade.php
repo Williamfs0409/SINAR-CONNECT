@@ -209,7 +209,7 @@
 
     <main class="card-sheet">
         <header class="card-header">
-            <img src="{{ asset('images/tk-logo.png') }}" alt="Logo TK Najmah Rugayah Darus" onerror="this.style.visibility='hidden'">
+            <img src="{{ asset('images/sinar-school-logo.png') }}" alt="Logo TK Najmah Rugayah Darus" onerror="this.style.visibility='hidden'">
             <div class="card-header-text">
                 <div class="kicker">Kartu Uang Sekolah</div>
                 <div class="org">YAYASAN PENDIDIKAN ISLAM<br>KELOMPOK BERMAIN / TK NAJMAH RUGAYAH DARUS</div>

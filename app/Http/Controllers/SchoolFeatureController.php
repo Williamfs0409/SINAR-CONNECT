@@ -1989,6 +1989,10 @@ class SchoolFeatureController extends Controller
             abort_unless($visible, 403);
         }
 
+        if ($document->file_path === 'kegiatan/sample-kegiatan.png') {
+            return $this->demoImageResponse('images/portfolio-demo-'.(($documentId % 3) + 1).'.jpg');
+        }
+
         return $this->privateFileResponse($document->file_path);
     }
 
@@ -2014,7 +2018,7 @@ class SchoolFeatureController extends Controller
         $portfolio = DB::table('portofolio as p')
             ->join('rombel_siswa as r', 'r.id_rombel', '=', 'p.id_rombel')
             ->where('p.id_portofolio', $portfolioId)
-            ->first(['p.foto', 'r.id_kelas', 'r.id_siswa']);
+            ->first(['p.foto', 'p.narasi', 'r.id_kelas', 'r.id_siswa']);
         abort_unless($portfolio !== null, 404);
 
         if ($user->role === 'teacher') {
@@ -2026,6 +2030,11 @@ class SchoolFeatureController extends Controller
                 ->map(fn ($id): int => (int) $id)
                 ->all();
             abort_unless(\in_array((int) $portfolio->id_siswa, $studentIds, true), 403);
+        }
+
+        $demoImage = $this->resolvePortfolioDemoImage((string) $portfolio->foto, (string) ($portfolio->narasi ?? ''), $portfolioId);
+        if ($demoImage !== null) {
+            return $this->demoImageResponse($demoImage);
         }
 
         return $this->privateFileResponse($portfolio->foto);
@@ -2067,6 +2076,10 @@ class SchoolFeatureController extends Controller
             $this->assertTeacherClass($this->teacherId($user), (int) $submission->id_kelas);
         } elseif ($user->role === 'parent') {
             abort_unless((int) $submission->id_keluarga === $this->familyId($user), 403);
+        }
+
+        if ($submission->file_path === 'pengumpulan-tugas/hasil-karya.png') {
+            return $this->demoImageResponse('images/portfolio-demo-1.jpg');
         }
 
         return $this->privateFileResponse($submission->file_path);
@@ -3997,6 +4010,60 @@ class SchoolFeatureController extends Controller
             'Content-Disposition' => HeaderUtils::makeDisposition(
                 HeaderUtils::DISPOSITION_INLINE,
                 basename($path)
+            ),
+        ]);
+    }
+
+    private function resolvePortfolioDemoImage(string $path, string $narasi, int $portfolioId): ?string
+    {
+        $base = basename($path);
+        if (\in_array($base, ['portfolio-demo-1.jpg', 'portfolio-demo-2.jpg', 'portfolio-demo-3.jpg'], true)) {
+            return 'images/'.$base;
+        }
+
+        if ($base !== 'sample-portofolio.png' && ! str_starts_with($base, 'demo-portfolio')) {
+            return null;
+        }
+
+        $text = mb_strtolower($narasi);
+        if (str_contains($text, 'sains') || str_contains($text, 'eksperimen') || str_contains($text, 'air')) {
+            return 'images/portfolio-demo-2.jpg';
+        }
+        if (str_contains($text, 'merapikan') || str_contains($text, 'kemandirian') || str_contains($text, 'bercerita') || str_contains($text, 'doa')) {
+            return 'images/portfolio-demo-3.jpg';
+        }
+        if (str_contains($text, 'mewarnai') || str_contains($text, 'pohon') || str_contains($text, 'geometri') || str_contains($text, 'menggambar')) {
+            return 'images/portfolio-demo-1.jpg';
+        }
+
+        return 'images/portfolio-demo-'.(($portfolioId % 3) + 1).'.jpg';
+    }
+
+    private function demoImageResponse(string $publicRelativePath): StreamedResponse
+    {
+        $absolutePath = public_path($publicRelativePath);
+        abort_unless(is_file($absolutePath), 404);
+
+        $stream = fopen($absolutePath, 'rb');
+        if (! \is_resource($stream)) {
+            throw new RuntimeException('Unable to read demo image file.');
+        }
+
+        $mimeType = mime_content_type($absolutePath);
+
+        return response()->stream(function () use ($stream): void {
+            try {
+                fpassthru($stream);
+            } finally {
+                fclose($stream);
+            }
+        }, 200, [
+            'Content-Type' => $mimeType !== false ? $mimeType : 'image/jpeg',
+            'Content-Length' => (string) filesize($absolutePath),
+            'Cache-Control' => 'public, max-age=3600',
+            'Content-Disposition' => HeaderUtils::makeDisposition(
+                HeaderUtils::DISPOSITION_INLINE,
+                basename($absolutePath)
             ),
         ]);
     }

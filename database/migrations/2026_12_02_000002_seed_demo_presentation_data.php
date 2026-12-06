@@ -237,7 +237,7 @@ return new class extends Migration
                 $portRows[] = [
                     'id_rombel' => $rombel->id_rombel,
                     'tanggal' => now('Asia/Jakarta')->subDays(($idx % 12) + 2)->toDateString(),
-                    'foto' => 'portofolio/sample-portofolio.png',
+                    'foto' => 'portofolio/portfolio-demo-'.(($idx % 3) + 1).'.jpg',
                     'narasi' => 'Ananda aktif berpartisipasi dalam kegiatan kelas, mampu bekerja sama dengan teman sebaya, dan antusias menceritakan hasil karyanya.',
                     'id_guru' => $teacherByClass[$rombel->id_kelas] ?? $fallbackTeacherId,
                     'created_at' => now(),

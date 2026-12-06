@@ -191,7 +191,7 @@
 
     <main class="book-sheet">
         <header class="book-header">
-            <img src="{{ asset('images/tk-logo.png') }}" alt="Logo TK Najmah Rugayah Darus" onerror="this.style.visibility='hidden'">
+            <img src="{{ asset('images/sinar-school-logo.png') }}" alt="Logo TK Najmah Rugayah Darus" onerror="this.style.visibility='hidden'">
             <div class="book-header-text">
                 <div class="title">BUKU TABUNGAN SISWA</div>
                 <div class="school">TK SWASTA NAJMAH RUGAYAH DARUS MEDAN</div>
