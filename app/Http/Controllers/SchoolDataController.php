@@ -411,7 +411,7 @@ class SchoolDataController extends Controller
                 'id_keluarga' => 'ID keluarga',
                 'jumlah_siswa' => 'Jumlah siswa',
                 'daftar_anak' => 'Nama anak',
-                'akun_orangtua' => 'Akun orang tua',
+                'akun_orangtua' => 'Akun orang tua (Email)',
                 'nama_ayah' => 'Ayah',
                 'nama_ibu' => 'Ibu',
                 'nama_wali' => 'Wali',
@@ -2098,9 +2098,13 @@ class SchoolDataController extends Controller
                 'status' => 'Status', 'jumlah_tagihan' => 'Jumlah tagihan', 'total_bayar' => 'Total bayar',
                 'catatan' => 'Catatan',
             ]],
-            'pengguna' => ['title' => 'Pengguna', 'description' => 'Akun yang terdaftar pada sistem.', 'columns' => [
-                'name' => 'Nama', 'email' => 'Email', 'role' => 'Peran', 'is_active' => 'Status akun',
-            ]],
+            'pengguna' => ['title' => 'Pengguna', 'description' => 'Akun yang terdaftar pada sistem beserta anak yang terhubung untuk akun orang tua.', 'columns' => array_filter([
+                'name' => 'Nama',
+                'email' => 'Email',
+                'nama_anak' => (Schema::hasTable('keluarga') && Schema::hasTable('siswa')) ? 'Anak terhubung' : null,
+                'role' => 'Peran',
+                'is_active' => 'Status akun',
+            ])],
             default => null,
         };
     }
@@ -2139,7 +2143,7 @@ class SchoolDataController extends Controller
             'audit' => DB::table('audit_log')
                 ->select(['waktu', 'tabel', 'id_record', 'aksi', 'app_user_id', 'db_user'])
                 ->orderByDesc('waktu'),
-            'pengguna' => DB::table('users')->select(['id_user', ...array_keys($module['columns'])])->orderBy('name'),
+            'pengguna' => $this->usersQuery(),
             'tabungan' => $this->savingsQuery($scope, $role),
             'tugas' => $role === 'parent'
                 ? $this->parentTasksQuery($scope)
@@ -2369,6 +2373,34 @@ class SchoolDataController extends Controller
             ->orderBy('k.nama_kelas');
     }
 
+    private function usersQuery(): Builder
+    {
+        $query = DB::table('users as u')
+            ->select([
+                'u.id_user',
+                'u.name',
+                'u.email',
+                'u.role',
+                'u.is_active',
+            ]);
+
+        if (Schema::hasTable('keluarga') && Schema::hasTable('siswa')) {
+            $childrenConcatExpr = DB::connection()->getDriverName() === 'sqlite'
+                ? "GROUP_CONCAT(s.nama_lengkap, ', ')"
+                : "GROUP_CONCAT(DISTINCT s.nama_lengkap ORDER BY s.nama_lengkap SEPARATOR ', ')";
+
+            $query->selectSub(
+                DB::table('keluarga as f')
+                    ->join('siswa as s', 's.id_keluarga', '=', 'f.id_keluarga')
+                    ->whereColumn('f.id_user', 'u.id_user')
+                    ->selectRaw($childrenConcatExpr),
+                'nama_anak'
+            );
+        }
+
+        return $query->orderBy('u.name');
+    }
+
     private function familyQuery(): Builder
     {
         $childrenConcatExpr = DB::connection()->getDriverName() === 'sqlite'
@@ -2383,7 +2415,7 @@ class SchoolDataController extends Controller
                 'vf.nama_ayah',
                 'vf.nama_ibu',
                 'vf.no_hp_utama',
-                'u.name as akun_orangtua',
+                'u.email as akun_orangtua',
                 'f.no_kk',
                 'f.alamat',
             ])
