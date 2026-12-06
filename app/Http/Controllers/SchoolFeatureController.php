@@ -1705,7 +1705,7 @@ class SchoolFeatureController extends Controller
             'narasi_jati_diri' => ['nullable', 'string', 'max:5000'],
             'narasi_literasi_steam' => ['nullable', 'string', 'max:5000'],
             'narasi_p5' => ['nullable', 'string', 'max:5000'],
-            'status' => ['required', Rule::in(['Final'])],
+            'status' => ['required', Rule::in(['Draft', 'Final'])],
         ]);
 
         if ($data['status'] === 'Final') {
