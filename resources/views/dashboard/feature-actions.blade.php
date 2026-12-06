@@ -199,7 +199,7 @@
                                 <input name="student_birthplace" value="{{ old('student_birthplace', $application->tempat_lahir ?? '') }}" maxlength="100">
                             </label>
                             <label>Tanggal lahir
-                                <input type="date" name="student_birthdate" value="{{ old('student_birthdate', $application->tanggal_lahir ?? '') }}" max="{{ now()->toDateString() }}" required>
+                                <input type="date" name="student_birthdate" value="{{ old('student_birthdate', $application->tanggal_lahir ?? '') }}" max="{{ now('Asia/Jakarta')->toDateString() }}" required>
                             </label>
                             <label class="database-form-wide">Alamat domisili
                                 <textarea name="family_address" rows="2" maxlength="2000" required>{{ old('family_address', $application->alamat_domisili ?? '') }}</textarea>
@@ -412,7 +412,7 @@
                         <label>Nomor induk<input name="no_induk" value="{{ $student->no_induk }}" maxlength="30"></label>
                     @endif
                     <label>Tempat lahir<input name="tempat_lahir" value="{{ $student->tempat_lahir }}" maxlength="100"></label>
-                    <label>Tanggal lahir<input type="date" name="tanggal_lahir" value="{{ $student->tanggal_lahir }}" max="{{ now()->toDateString() }}" required></label>
+                    <label>Tanggal lahir<input type="date" name="tanggal_lahir" value="{{ $student->tanggal_lahir }}" max="{{ now('Asia/Jakarta')->toDateString() }}" required></label>
                     <label>Jenis kelamin
                         <select name="jenis_kelamin" required>
                             <option value="Laki-Laki" @selected($student->jenis_kelamin === 'Laki-Laki')>Laki-laki</option>
@@ -458,11 +458,11 @@
                     </select>
                 </label>
                 <label>Tempat lahir<input name="tempat_lahir" maxlength="100"></label>
-                <label>Tanggal lahir<input type="date" name="tanggal_lahir" max="{{ now()->toDateString() }}"></label>
+                <label>Tanggal lahir<input type="date" name="tanggal_lahir" max="{{ now('Asia/Jakarta')->toDateString() }}"></label>
                 <label>Nomor HP<input name="no_hp" maxlength="16"></label>
                 <label>Pendidikan terakhir<input name="pendidikan" maxlength="30" value="Sarjana (S1/D4)"></label>
                 <label>Jabatan<input name="jabatan" maxlength="30" value="Guru"></label>
-                <label>Tanggal mulai bertugas<input type="date" name="tanggal_mulai" value="{{ now()->toDateString() }}"></label>
+                <label>Tanggal mulai bertugas<input type="date" name="tanggal_mulai" value="{{ now('Asia/Jakarta')->toDateString() }}"></label>
                 <label>Akun login guru (opsional)
                     <select name="id_user">
                         <option value="">— Belum dihubungkan —</option>
@@ -572,8 +572,8 @@
         <div class="database-section-heading">
             <div><h2>Kelola ruang kelas &amp; tahun ajaran</h2><p>Atur tahun ajaran aktif, tambah ruang kelas baru, atau sesuaikan kapasitas dan wali kelas.</p></div>
         </div>
-        <div class="database-form-grid">
-            <form method="POST" action="{{ route('database.class.store') }}" class="database-form-grid">
+        <div class="database-split-forms">
+            <form method="POST" action="{{ route('database.class.store') }}" class="database-form-grid database-split-card">
                 @csrf
                 <h3 class="database-subheading database-form-wide">Tambah ruang kelas baru</h3>
                 <label>Tahun ajaran
@@ -603,7 +603,7 @@
                 <div class="database-form-wide"><button class="database-button" type="submit">Tambah kelas</button></div>
             </form>
 
-            <form method="POST" action="{{ route('database.school-year.store') }}" class="database-form-grid">
+            <form method="POST" action="{{ route('database.school-year.store') }}" class="database-form-grid database-split-card">
                 @csrf
                 <h3 class="database-subheading database-form-wide">Kelola tahun ajaran</h3>
                 <label>Nama tahun ajaran<input name="nama" maxlength="20" placeholder="2026-2027" required></label>
@@ -658,8 +658,8 @@
         <div class="database-section-heading">
             <div><h2>Gabungkan data ganda (deduplikasi)</h2><p>Pindahkan seluruh riwayat rombel, pendaftaran, dan tabungan dari data duplikat ke data utama secara aman dalam satu transaksi.</p></div>
         </div>
-        <div class="database-form-grid">
-            <form method="POST" action="{{ route('database.student.merge') }}" class="database-form-grid" onsubmit="return confirm('Gabungkan data siswa duplikat ke siswa utama? Data duplikat akan dihapus setelah riwayatnya dipindahkan.');">
+        <div class="database-split-forms">
+            <form method="POST" action="{{ route('database.student.merge') }}" class="database-form-grid database-split-card" onsubmit="return confirm('Gabungkan data siswa duplikat ke siswa utama? Data duplikat akan dihapus setelah riwayatnya dipindahkan.');">
                 @csrf
                 <h3 class="database-subheading database-form-wide">Gabungkan duplikat siswa</h3>
                 <label>Siswa utama (dipertahankan)
@@ -679,7 +679,7 @@
                 <div class="database-form-wide"><button class="database-button" type="submit">Gabungkan siswa</button></div>
             </form>
 
-            <form method="POST" action="{{ route('database.family.merge') }}" class="database-form-grid" onsubmit="return confirm('Gabungkan keluarga duplikat ke keluarga utama?');">
+            <form method="POST" action="{{ route('database.family.merge') }}" class="database-form-grid database-split-card" onsubmit="return confirm('Gabungkan keluarga duplikat ke keluarga utama?');">
                 @csrf
                 <h3 class="database-subheading database-form-wide">Gabungkan duplikat keluarga</h3>
                 <label>Keluarga utama (dipertahankan)
@@ -704,20 +704,25 @@
 
 @if ($section === 'pendaftaran' && in_array($role, ['admin', 'principal'], true))
     <section class="database-action-panel">
-        <div class="database-section-heading">
+        <div class="database-section-heading" style="margin-bottom: 0;">
             <div>
-                <h2>Pendaftaran umum</h2>
-                <p>Status saat ini: <strong>{{ ($actions['registrationIsOpen'] ?? false) ? 'Dibuka' : 'Ditutup' }}</strong>. Pengaturan ini mengontrol formulir pendaftaran orang tua/wali.</p>
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    <h2>Pendaftaran umum (PPDB Daring)</h2>
+                    <span class="database-badge {{ ($actions['registrationIsOpen'] ?? false) ? 'is-success' : 'is-danger' }}">
+                        {{ ($actions['registrationIsOpen'] ?? false) ? 'Dibuka' : 'Ditutup' }}
+                    </span>
+                </div>
+                <p>Pengaturan ini mengontrol ketersediaan formulir pendaftaran daring bagi orang tua/wali.</p>
             </div>
+            <form method="POST" action="{{ route('database.registration.settings.update') }}" style="margin: 0;">
+                @csrf
+                @method('PATCH')
+                <input type="hidden" name="is_open" value="{{ ($actions['registrationIsOpen'] ?? false) ? '0' : '1' }}">
+                <button class="database-button {{ ($actions['registrationIsOpen'] ?? false) ? 'database-button-danger' : '' }}" type="submit">
+                    {{ ($actions['registrationIsOpen'] ?? false) ? 'Tutup pendaftaran' : 'Buka pendaftaran' }}
+                </button>
+            </form>
         </div>
-        <form method="POST" action="{{ route('database.registration.settings.update') }}" class="database-inline-form">
-            @csrf
-            @method('PATCH')
-            <input type="hidden" name="is_open" value="{{ ($actions['registrationIsOpen'] ?? false) ? '0' : '1' }}">
-            <button class="database-button" type="submit">
-                {{ ($actions['registrationIsOpen'] ?? false) ? 'Tutup pendaftaran' : 'Buka pendaftaran' }}
-            </button>
-        </form>
     </section>
 
     @php
@@ -913,7 +918,7 @@
         $selectableClasses = ($actions['attendanceClasses'] ?? $classOptions)->values();
         $academicYears = ($actions['attendanceAcademicYears'] ?? collect())->values();
         $selectedAcademicYear = $actions['selectedAcademicYear'] ?? ($selectableClasses->first()->tahun_ajaran ?? null);
-        $currentAttendanceDate = $actions['attendanceDate'] ?? now()->toDateString();
+        $currentAttendanceDate = $actions['attendanceDate'] ?? now('Asia/Jakarta')->toDateString();
         $selectedClassId = (int) ($actions['selectedClass'] ?? 0);
     @endphp
     <section class="database-action-panel">
@@ -974,7 +979,7 @@
                             type="date"
                             name="tanggal"
                             value="{{ $currentAttendanceDate }}"
-                            max="{{ now()->toDateString() }}"
+                            max="{{ now('Asia/Jakarta')->toDateString() }}"
                             required
                             data-attendance-date-input
                         >
@@ -1086,7 +1091,7 @@
             @csrf
             <label>Kelas<select name="id_kelas" required>@foreach ($classOptions as $class)<option value="{{ $class->id_kelas }}">{{ $class->nama_kelas }} · {{ $class->kelompok }}</option>@endforeach</select></label>
             <label>Jenis dokumen<select name="jenis"><option value="RPPH">RPPH</option><option value="RPPM">RPPM</option><option value="Modul Ajar">Modul Ajar</option></select></label>
-            <label>Tanggal mulai<input type="date" name="tanggal" value="{{ now()->toDateString() }}" required></label>
+            <label>Tanggal mulai<input type="date" name="tanggal" value="{{ now('Asia/Jakarta')->toDateString() }}" required></label>
             <label>Tanggal selesai (opsional)<input type="date" name="tanggal_selesai"></label>
             <label>Tema<input name="tema" maxlength="150" required></label>
             <label>Subtema<input name="subtema" maxlength="150"></label>
@@ -1112,7 +1117,7 @@
                 </select>
             </label>
             <label>Judul tugas<input name="judul" maxlength="150" required></label>
-            <label>Tanggal diberikan<input type="date" name="tanggal_diberikan" value="{{ now()->toDateString() }}" max="{{ now()->toDateString() }}" required></label>
+            <label>Tanggal diberikan<input type="date" name="tanggal_diberikan" value="{{ now('Asia/Jakarta')->toDateString() }}" max="{{ now('Asia/Jakarta')->toDateString() }}" required></label>
             <label>Tenggat<input type="date" name="tenggat" required></label>
             <label class="database-form-wide">Deskripsi<textarea name="deskripsi" rows="3"></textarea></label>
             <label class="database-form-wide">Lampiran tugas (opsional, maks. 5 MB)<input type="file" name="lampiran" data-max-mb="5"></label>
@@ -1490,7 +1495,7 @@
                 <form method="POST" action="{{ route('database.portfolio.store') }}" enctype="multipart/form-data" class="database-form-grid">
                     @csrf
                     <label>Siswa / kelas<select name="id_rombel" required>@foreach ($rosterOptions as $roster)<option value="{{ $roster->id_rombel }}">{{ $roster->nama_lengkap }} · {{ $roster->nama_kelas }}</option>@endforeach</select></label>
-                    <label>Tanggal<input type="date" name="tanggal" value="{{ now()->toDateString() }}" max="{{ now()->toDateString() }}" required></label>
+                    <label>Tanggal<input type="date" name="tanggal" value="{{ now('Asia/Jakarta')->toDateString() }}" max="{{ now('Asia/Jakarta')->toDateString() }}" required></label>
                     <label>Foto (JPG/PNG/WEBP, maks. 5 MB)<input type="file" name="foto" accept="image/jpeg,image/png,image/webp" required data-max-mb="5"></label>
                     <label class="database-form-wide">Narasi<textarea name="narasi" rows="3" maxlength="5000" required></textarea></label>
                     <div class="database-form-wide"><button class="database-button" type="submit">Simpan portofolio</button></div>
@@ -1505,7 +1510,7 @@
         $existingRaporMap = ($actions['detailedReports'] ?? collect())
             ->mapWithKeys(fn ($r) => [
                 $r->id_rombel.':'.$r->semester => [
-                    'tanggal_rapor' => $r->tanggal_rapor ?: now()->toDateString(),
+                    'tanggal_rapor' => $r->tanggal_rapor ?: now('Asia/Jakarta')->toDateString(),
                     'tinggi_badan' => $r->tinggi_badan,
                     'berat_badan' => $r->berat_badan,
                     'id_guru_iqro' => $r->id_guru_iqro ?? '',
@@ -1523,8 +1528,8 @@
             <label>Siswa (Nama / No. siswa)<select name="id_rombel" required data-searchable-select data-search-placeholder="Cari nama atau no. siswa...">@foreach ($rosterOptions as $roster)<option value="{{ $roster->id_rombel }}">{{ $roster->nama_lengkap }}{{ !empty($roster->no_induk) ? ' · No. '.$roster->no_induk : '' }} · {{ $roster->nama_kelas }}</option>@endforeach</select></label>
             <label>Semester<select name="semester" required><option value="Ganjil">Ganjil</option><option value="Genap">Genap</option></select></label>
             <p class="database-form-wide database-helper-note" data-rapor-autofill-status hidden style="margin: 0; color: var(--brand-primary, #1d4ed8); font-size: 0.875rem; font-weight: 500;"></p>
-            <label>Tanggal rapor<input type="date" name="tanggal_rapor" value="{{ now()->toDateString() }}"></label>
-            <label>Status<select name="status" required><option value="Final" selected>Final</option></select></label>
+            <label>Tanggal rapor<input type="date" name="tanggal_rapor" value="{{ now('Asia/Jakarta')->toDateString() }}"></label>
+            <label>Status<select name="status" required><option value="Draft">Draft</option><option value="Final" selected>Final</option></select></label>
             <label>Tinggi badan (cm)<input type="number" step="0.1" name="tinggi_badan" min="30" max="180"></label>
             <label>Berat badan (kg)<input type="number" step="0.1" name="berat_badan" min="5" max="120"></label>
             @if (($actions['iqroTeachers'] ?? collect())->isNotEmpty())
@@ -1637,8 +1642,11 @@
                                 @csrf
                                 <input type="hidden" name="id_rombel" value="{{ $detailReport->id_rombel }}">
                                 <input type="hidden" name="semester" value="{{ $detailReport->semester }}">
-                                <input type="hidden" name="status" value="Final">
-                                <label>Tanggal rapor<input type="date" name="tanggal_rapor" value="{{ $detailReport->tanggal_rapor ?: now()->toDateString() }}"></label>
+                                <label>Status rapor<select name="status" required>
+                                    <option value="Draft" @selected($detailReport->status === 'Draft')>Draft</option>
+                                    <option value="Final" @selected($detailReport->status !== 'Draft')>Final</option>
+                                </select></label>
+                                <label>Tanggal rapor<input type="date" name="tanggal_rapor" value="{{ $detailReport->tanggal_rapor ?: now('Asia/Jakarta')->toDateString() }}"></label>
                                 <label>Tinggi badan (cm)<input type="number" step="0.1" name="tinggi_badan" value="{{ $detailReport->tinggi_badan }}" min="30" max="180"></label>
                                 <label>Berat badan (kg)<input type="number" step="0.1" name="berat_badan" value="{{ $detailReport->berat_badan }}" min="5" max="120"></label>
                                 <label class="database-form-wide">Agama dan budi pekerti<textarea name="narasi_agama_budi_pekerti" rows="2" required>{{ $detailReport->narasi_agama_budi_pekerti }}</textarea></label>
@@ -2010,7 +2018,7 @@
                 </div>
 
                 <div class="payment-mode-panel" data-payment-mode-panel="savings" hidden>
-                    <div class="database-section-heading"><div><h2>Catat transaksi tabungan siswa</h2><p>Transaksi setor dan tarik disimpan sebagai riwayat tabungan; transaksi yang sudah tercatat tidak dapat dihapus.</p></div></div>
+                    <div class="database-section-heading"><div><h2>Catat transaksi tabungan siswa</h2><p>Transaksi setor dan tarik disimpan sebagai riwayat tabungan siswa. Penghapusan transaksi hanya diizinkan bila saldo akhir siswa tetap tidak negatif.</p></div></div>
                     <form method="POST" action="{{ route('database.savings.store') }}" class="database-form-grid">
                         @csrf
                         <label>Siswa<select name="id_siswa" required>@foreach ($actions['activeStudents'] ?? [] as $student)<option value="{{ $student->id_siswa }}">{{ $student->nama_lengkap }}</option>@endforeach</select></label>
@@ -2268,7 +2276,7 @@
                             <small>{{ $tariff->kategori }}</small>
                         </div>
                         <label style="margin: 0;">Nominal (Rp)
-                            <input type="number" name="nominal" value="{{ $tariff->nominal }}" min="0" max="9999999999" step="0.01" required>
+                            <input type="number" name="nominal" value="{{ (int) $tariff->nominal }}" min="0" max="9999999999" step="1000" required>
                         </label>
                         <button class="database-button" type="submit">Simpan</button>
                     </form>

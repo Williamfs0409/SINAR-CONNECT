@@ -32,8 +32,12 @@
             'pembayaran' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>',
             'tunggakan' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>',
             'rekap-keuangan' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 3 5-6"/></svg>',
+            'rekap-pembayaran' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 3 5-6"/></svg>',
+            'rekap-pendaftar' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M8 12h8M8 16h5"/></svg>',
+            'keluarga-tanpa-akun' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="18" y1="8" x2="23" y2="13"/><line x1="23" y1="8" x2="18" y2="13"/></svg>',
             'tarif' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82Z"/><circle cx="7" cy="7" r="1.5"/></svg>',
             'tabungan' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5"/><path d="M16 13h2"/></svg>',
+            'saldo-tabungan' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>',
             'rekap-tabungan' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>',
             'audit' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>',
             'kesiapan' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4 12 14.01l-3-3"/></svg>',
@@ -256,7 +260,7 @@
                         <span class="database-welcome-kicker">{{ $welcome['kicker'] }} · SINAR-CONNECT</span>
                         <h2>Selamat datang, {{ $user->name }}</h2>
                         <p>{{ $welcome['description'] }}</p>
-                        <span class="database-welcome-date">{{ now()->locale('id')->translatedFormat('l, d F Y') }}</span>
+                        <span class="database-welcome-date">{{ $currentAcademicDate->locale('id')->translatedFormat('l, d F Y') }}</span>
                         <span class="database-welcome-mark" aria-hidden="true">{{ $welcome['mark'] }}</span>
                     </section>
                 @endif
@@ -603,10 +607,8 @@
                                                                     <label>Nomor KK<input name="no_kk" value="{{ data_get($record, 'no_kk') }}" maxlength="16" inputmode="numeric"></label>
                                                                     <label>Alamat<textarea name="alamat" rows="2" maxlength="2000">{{ data_get($record, 'alamat') }}</textarea></label>
                                                                     <label>Nama wali / orang tua<input name="wali_name" value="{{ data_get($record, 'edit_wali_name') }}" maxlength="100"></label>
-                                                                    <label>Hubungan<select name="hubungan" required>
-                                                                        @if (! data_get($record, 'edit_wali_relationship'))
-                                                                            <option value="" selected disabled>Pilih hubungan</option>
-                                                                        @endif
+                                                                    <label>Hubungan<select name="hubungan">
+                                                                        <option value="">— Pilih jika mengisi nama wali —</option>
                                                                         @foreach (['Ayah', 'Ibu', 'Wali'] as $relationship)
                                                                             <option value="{{ $relationship }}" @selected(data_get($record, 'edit_wali_relationship') === $relationship)>{{ $relationship }}</option>
                                                                         @endforeach
@@ -714,7 +716,7 @@
                                                                 <form method="POST" action="{{ route('database.tariff.update', ['tariff' => data_get($record, 'id_tarif')]) }}" class="database-row-editor-form">
                                                                     @csrf
                                                                     @method('PATCH')
-                                                                    <label>Nominal (Rp)<input type="number" name="nominal" value="{{ data_get($record, 'nominal') }}" min="0" step="1000" required></label>
+                                                                    <label>Nominal (Rp)<input type="number" name="nominal" value="{{ (int) data_get($record, 'nominal') }}" min="0" step="1000" required></label>
                                                                     <button class="database-button database-button-secondary" type="submit">Simpan tarif</button>
                                                                 </form>
                                                             </details>
@@ -789,8 +791,8 @@
                                                                     <form method="POST" action="{{ route('database.bills.update', ['bill' => data_get($record, 'id_tagihan')]) }}" class="database-row-editor-form">
                                                                         @csrf
                                                                         @method('PATCH')
-                                                                        <label>Nominal (Rp)<input type="number" name="nominal" value="{{ (int) data_get($record, 'total_tagihan') }}" min="0" step="1000" required></label>
-                                                                        <label>Diskon (Rp)<input type="number" name="diskon" value="0" min="0" step="1000" required></label>
+                                                                        <label>Nominal (Rp)<input type="number" name="nominal" value="{{ (int) (data_get($record, 'edit_nominal') ?? data_get($record, 'total_tagihan')) }}" min="0" step="1000" required></label>
+                                                                        <label>Diskon (Rp)<input type="number" name="diskon" value="{{ (int) (data_get($record, 'edit_diskon') ?? 0) }}" min="0" step="1000" required></label>
                                                                         <label>Jatuh tempo<input type="date" name="jatuh_tempo" value="{{ data_get($record, 'jatuh_tempo') }}" required></label>
                                                                         <button class="database-button database-button-secondary" type="submit">Simpan tagihan</button>
                                                                     </form>
@@ -881,7 +883,7 @@
                                                                             <option value="{{ $kelOpt }}" @selected(data_get($record, 'kelompok_tujuan') === $kelOpt)>{{ $kelOpt }}</option>
                                                                         @endforeach
                                                                     </select></label>
-                                                                    <label>Catatan verifikasi<input name="catatan_verifikasi" value="{{ data_get($record, 'catatan_verifikasi') }}" maxlength="500" placeholder="Opsional"></label>
+                                                                    <label>Catatan verifikasi<input name="catatan_verifikasi" value="{{ data_get($record, 'edit_catatan_verifikasi') ?? data_get($record, 'catatan_verifikasi') }}" maxlength="500" placeholder="Opsional"></label>
                                                                     <button class="database-button database-button-secondary" type="submit">Simpan perubahan</button>
                                                                 </form>
                                                             </details>
@@ -900,12 +902,11 @@
                                                                         <option value="Ganjil">Ganjil (Smt 1: {{ data_get($record, 'semester_1') ?: '—' }})</option>
                                                                         <option value="Genap">Genap (Smt 2: {{ data_get($record, 'semester_2') ?: '—' }})</option>
                                                                     </select></label>
-                                                                    <label>Nilai Iqro'<select name="nilai" required>
-                                                                        @foreach (['BB', 'MB', 'BSH', 'BSB'] as $skalaOpt)
-                                                                            <option value="{{ $skalaOpt }}" @selected((data_get($record, 'semester_1') ?: data_get($record, 'semester_2')) === $skalaOpt)>{{ $skalaOpt }}</option>
+                                                                    <label>Capaian Iqro'<select name="skala" required>
+                                                                        @foreach (['BB' => 'BB — Belum Berkembang', 'MB' => 'MB — Mulai Berkembang', 'BSH' => 'BSH — Berkembang Sesuai Harapan', 'BSB' => 'BSB — Berkembang Sangat Baik'] as $skalaOpt => $skalaLabel)
+                                                                            <option value="{{ $skalaOpt }}" @selected((data_get($record, 'semester_1') ?: data_get($record, 'semester_2')) === $skalaOpt)>{{ $skalaLabel }}</option>
                                                                         @endforeach
                                                                     </select></label>
-                                                                    <label>Catatan<input name="catatan" maxlength="255" placeholder="Opsional"></label>
                                                                     <button class="database-button database-button-secondary" type="submit">Simpan nilai</button>
                                                                 </form>
                                                             </details>
@@ -951,7 +952,7 @@
                                                                     @method('PATCH')
                                                                     <label>Judul tugas<input name="judul" value="{{ data_get($record, 'judul') }}" maxlength="150" required></label>
                                                                     <label>Tenggat<input type="date" name="tenggat" value="{{ data_get($record, 'tenggat') }}" required></label>
-                                                                    <label>Deskripsi<textarea name="deskripsi" rows="2" placeholder="Opsional"></textarea></label>
+                                                                    <label>Deskripsi<textarea name="deskripsi" rows="2" placeholder="Opsional">{{ data_get($record, 'edit_deskripsi') ?? data_get($record, 'deskripsi') }}</textarea></label>
                                                                     <button class="database-button database-button-secondary" type="submit">Simpan tugas</button>
                                                                 </form>
                                                             </details>
@@ -972,7 +973,7 @@
                                                                 <form method="POST" action="{{ route('database.portfolio.update', ['portfolio' => data_get($record, 'id_portofolio')]) }}" enctype="multipart/form-data" class="database-row-editor-form">
                                                                     @csrf
                                                                     @method('PATCH')
-                                                                    <label>Tanggal<input type="date" name="tanggal" value="{{ data_get($record, 'tanggal') }}" max="{{ now()->toDateString() }}" required></label>
+                                                                    <label>Tanggal<input type="date" name="tanggal" value="{{ data_get($record, 'tanggal') }}" max="{{ now('Asia/Jakarta')->toDateString() }}" required></label>
                                                                     <label>Narasi perkembangan<textarea name="narasi" rows="3" maxlength="5000" required>{{ data_get($record, 'narasi') }}</textarea></label>
                                                                     <label>Ganti foto (opsional, maks. 5 MB)<input type="file" name="foto" accept="image/jpeg,image/png,image/webp" data-max-mb="5"></label>
                                                                     <button class="database-button database-button-secondary" type="submit">Simpan perubahan</button>
@@ -1030,8 +1031,11 @@
                                                                         @csrf
                                                                         <input type="hidden" name="id_rombel" value="{{ data_get($record, 'id_rombel') }}">
                                                                         <input type="hidden" name="semester" value="{{ data_get($record, 'semester') }}">
-                                                                        <input type="hidden" name="status" value="Final">
-                                                                        <label>Tanggal rapor<input type="date" name="tanggal_rapor" value="{{ data_get($record, 'tanggal_rapor') ?: now()->toDateString() }}"></label>
+                                                                        <label>Status rapor<select name="status" required>
+                                                                            <option value="Draft" @selected(data_get($record, 'status') === 'Draft')>Draft</option>
+                                                                            <option value="Final" @selected(data_get($record, 'status') !== 'Draft')>Final</option>
+                                                                        </select></label>
+                                                                        <label>Tanggal rapor<input type="date" name="tanggal_rapor" value="{{ data_get($record, 'tanggal_rapor') ?: now('Asia/Jakarta')->toDateString() }}"></label>
                                                                         <label>Tinggi badan (cm)<input type="number" step="0.1" name="tinggi_badan" value="{{ data_get($record, 'tinggi_badan') }}" min="30" max="180"></label>
                                                                         <label>Berat badan (kg)<input type="number" step="0.1" name="berat_badan" value="{{ data_get($record, 'berat_badan') }}" min="5" max="120"></label>
                                                                         <label>Agama dan budi pekerti<textarea name="narasi_agama_budi_pekerti" rows="2" required>{{ data_get($record, 'narasi_agama_budi_pekerti') }}</textarea></label>

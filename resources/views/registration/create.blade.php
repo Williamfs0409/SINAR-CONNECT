@@ -50,7 +50,7 @@
                             </select>
                         </label>
                         <label>Tempat lahir <input name="student_birthplace" value="{{ old('student_birthplace') }}" maxlength="100"></label>
-                        <label>Tanggal lahir <input type="date" name="student_birthdate" value="{{ old('student_birthdate') }}" max="{{ now()->toDateString() }}" required></label>
+                        <label>Tanggal lahir <input type="date" name="student_birthdate" value="{{ old('student_birthdate') }}" max="{{ now('Asia/Jakarta')->toDateString() }}" required></label>
                     </div>
                 </fieldset>
 

@@ -25,7 +25,7 @@
             @endif
             @if ($errors->any())
                 <div class="database-form-errors" role="alert">
-                    <strong>Foto belum dapat disimpan:</strong>
+                    <strong>Perubahan belum dapat disimpan:</strong>
                     <ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
                 </div>
             @endif

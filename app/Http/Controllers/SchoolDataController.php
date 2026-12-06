@@ -2409,6 +2409,27 @@ class SchoolDataController extends Controller
         }
         $query = DB::table($module['view'])->select(array_unique($columns));
 
+        if (($module['view'] ?? null) === 'v_tagihan_detail' && Schema::hasTable('tagihan')) {
+            $query->selectSub(
+                DB::table('tagihan')->select('nominal')->whereColumn('tagihan.id_tagihan', 'v_tagihan_detail.id_tagihan')->limit(1),
+                'edit_nominal'
+            );
+            $query->selectSub(
+                DB::table('tagihan')->select('diskon')->whereColumn('tagihan.id_tagihan', 'v_tagihan_detail.id_tagihan')->limit(1),
+                'edit_diskon'
+            );
+        } elseif (($module['view'] ?? null) === 'v_status_pengumpulan_tugas' && Schema::hasTable('tugas') && Schema::hasColumn('tugas', 'deskripsi')) {
+            $query->selectSub(
+                DB::table('tugas')->select('deskripsi')->whereColumn('tugas.id_tugas', 'v_status_pengumpulan_tugas.id_tugas')->limit(1),
+                'edit_deskripsi'
+            );
+        } elseif (($module['view'] ?? null) === 'v_pendaftaran_detail' && Schema::hasTable('pendaftaran') && Schema::hasColumn('pendaftaran', 'catatan_verifikasi')) {
+            $query->selectSub(
+                DB::table('pendaftaran')->select('catatan_verifikasi')->whereColumn('pendaftaran.id_pendaftaran', 'v_pendaftaran_detail.id_pendaftaran')->limit(1),
+                'edit_catatan_verifikasi'
+            );
+        }
+
         $effectiveScope = $role === 'teacher'
             ? ($module['teacher_scope'] ?? $module['scope'] ?? 'all')
             : ($module['scope'] ?? 'all');
