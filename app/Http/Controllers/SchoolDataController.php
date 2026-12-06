@@ -509,7 +509,7 @@ class SchoolDataController extends Controller
             }
         }
 
-        if (in_array('keluarga', $allowedModules, true) && Schema::hasTable('v_keluarga_lengkap')) {
+        if (in_array('keluarga', $allowedModules, true) && $this->hasTableOrView('v_keluarga_lengkap')) {
             $families = DB::table('v_keluarga_lengkap')
                 ->where(function (Builder $w) use ($like): void {
                     $w->where('nama_ayah', 'like', $like)
@@ -575,7 +575,7 @@ class SchoolDataController extends Controller
             }
         }
 
-        if (in_array('tagihan', $allowedModules, true) && Schema::hasTable('v_tagihan_detail')) {
+        if (in_array('tagihan', $allowedModules, true) && $this->hasTableOrView('v_tagihan_detail')) {
             $invoices = DB::table('v_tagihan_detail')
                 ->when($role === 'parent', fn (Builder $q) => $q->whereIn('id_siswa', $scope['studentIds']))
                 ->where(function (Builder $w) use ($like): void {
@@ -796,12 +796,31 @@ class SchoolDataController extends Controller
                 ->keyBy('hubungan');
         }
 
-        $iqroRows = Schema::hasTable('v_rapor_iqro')
+        $iqroRows = $this->hasTableOrView('v_rapor_iqro')
             ? DB::table('v_rapor_iqro')
                 ->where('id_rombel', $reportRow->id_rombel)
                 ->orderBy('urutan')
                 ->get()
             : collect();
+        if ($iqroRows->isEmpty() && Schema::hasTable('indikator_iqro')) {
+            $gradeMap = Schema::hasTable('nilai_iqro')
+                ? DB::table('nilai_iqro')
+                    ->where('id_rombel', $reportRow->id_rombel)
+                    ->get(['id_indikator', 'semester', 'skala'])
+                    ->groupBy('id_indikator')
+                : collect();
+            $iqroRows = DB::table('indikator_iqro')
+                ->where('kelompok', $reportRow->kelompok)
+                ->orderBy('urutan')
+                ->get(['id_indikator', 'kategori', 'nama as indikator', 'urutan'])
+                ->map(function ($ind) use ($gradeMap) {
+                    $grades = $gradeMap->get($ind->id_indikator, collect());
+                    $ind->semester_1 = $grades->firstWhere('semester', 'Ganjil')?->skala;
+                    $ind->semester_2 = $grades->firstWhere('semester', 'Genap')?->skala;
+
+                    return $ind;
+                });
+        }
         $iqroByCategory = $iqroRows->groupBy(fn ($row) => $row->kategori ?: 'Indikator Iqro\'');
 
         $portfolios = Schema::hasTable('portofolio')
@@ -848,7 +867,7 @@ class SchoolDataController extends Controller
         abort_unless(in_array($role, ['admin', 'principal', 'parent'], true), 403);
         $scope = $this->scopeFor($user, $role);
 
-        $paymentRow = Schema::hasTable('v_pembayaran_detail')
+        $paymentRow = $this->hasTableOrView('v_pembayaran_detail')
             ? DB::table('v_pembayaran_detail')->where('id_pembayaran', $payment)->first()
             : DB::table('pembayaran')->where('id_pembayaran', $payment)->first();
         abort_unless($paymentRow !== null, 404);
@@ -1442,7 +1461,7 @@ class SchoolDataController extends Controller
 
             if (Schema::hasTable('keluarga')) {
                 $familyQuery = DB::table('keluarga as f')->orderBy('f.id_keluarga');
-                if (Schema::hasTable('v_keluarga_lengkap')) {
+                if ($this->hasTableOrView('v_keluarga_lengkap')) {
                     $familyQuery->leftJoin('v_keluarga_lengkap as vf', 'vf.id_keluarga', '=', 'f.id_keluarga')
                         ->select([
                             'f.id_keluarga',
@@ -1581,7 +1600,7 @@ class SchoolDataController extends Controller
 
             if (Schema::hasTable('keluarga')) {
                 $dupFamilyQuery = DB::table('keluarga as f')->orderBy('f.id_keluarga');
-                if (Schema::hasTable('v_keluarga_lengkap')) {
+                if ($this->hasTableOrView('v_keluarga_lengkap')) {
                     $dupFamilyQuery->leftJoin('v_keluarga_lengkap as vf', 'vf.id_keluarga', '=', 'f.id_keluarga')
                         ->select([
                             'f.id_keluarga',
@@ -2214,7 +2233,7 @@ class SchoolDataController extends Controller
             $hasNoInduk = Schema::hasTable('siswa') && Schema::hasColumn('siswa', 'no_induk');
             $hasNickname = Schema::hasTable('siswa') && Schema::hasColumn('siswa', 'nama_panggilan');
             $hasBirthDate = Schema::hasTable('siswa') && Schema::hasColumn('siswa', 'tanggal_lahir');
-            $hasFamilyView = Schema::hasTable('v_keluarga_lengkap');
+            $hasFamilyView = $this->hasTableOrView('v_keluarga_lengkap');
 
             if ($role === 'teacher') {
                 return [
@@ -2547,7 +2566,7 @@ class SchoolDataController extends Controller
     {
         $hasNoInduk = Schema::hasTable('siswa') && Schema::hasColumn('siswa', 'no_induk');
         $hasBirthDate = Schema::hasTable('siswa') && Schema::hasColumn('siswa', 'tanggal_lahir');
-        $showFamilyContacts = Schema::hasTable('v_keluarga_lengkap') && in_array($role, ['admin', 'parent'], true);
+        $showFamilyContacts = $this->hasTableOrView('v_keluarga_lengkap') && in_array($role, ['admin', 'parent'], true);
 
         $select = [
             'v.id_siswa',
@@ -3354,5 +3373,10 @@ class SchoolDataController extends Controller
             'updatedAt' => $updatedAt,
             'children' => $children,
         ];
+    }
+
+    private function hasTableOrView(string $name): bool
+    {
+        return Schema::hasTable($name) || Schema::hasView($name);
     }
 }

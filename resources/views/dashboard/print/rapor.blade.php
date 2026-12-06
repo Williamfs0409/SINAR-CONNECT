@@ -364,6 +364,13 @@
             border-collapse: collapse;
             font-size: 10.5px;
         }
+        .iqro-table thead {
+            display: table-header-group;
+        }
+        .iqro-table tr {
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
         .iqro-table th, .iqro-table td {
             border: 1px solid #6b7d90;
             padding: 3.5px 5px;
