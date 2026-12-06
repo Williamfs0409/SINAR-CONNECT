@@ -1038,8 +1038,33 @@ class SchoolDataController extends Controller
                     $monthlyRows[$monthNum]->tanggal_bayar = $latestAlloc?->tanggal_bayar;
                     $monthlyRows[$monthNum]->penerima = $latestAlloc?->verifikator ?: $latestAlloc?->pencatat ?: 'Admin';
                     $monthlyRows[$monthNum]->status = $paid >= (float) $bill->total_tagihan ? 'Lunas' : 'Sebagian';
+                } elseif ($monthlyRows[$monthNum]->status === null) {
+                    $monthlyRows[$monthNum]->status = 'Belum Bayar';
                 }
             }
+        }
+
+        $otherPayments = collect();
+        if ($roster !== null && Schema::hasTable('tagihan') && Schema::hasTable('jenis_biaya') && Schema::hasTable('alokasi_pembayaran') && Schema::hasTable('pembayaran')) {
+            $otherPayments = DB::table('alokasi_pembayaran as ap')
+                ->join('pembayaran as p', 'p.id_pembayaran', '=', 'ap.id_pembayaran')
+                ->join('tagihan as tg', 'tg.id_tagihan', '=', 'ap.id_tagihan')
+                ->join('jenis_biaya as jb', 'jb.id_jenis_biaya', '=', 'tg.id_jenis_biaya')
+                ->leftJoin('kegiatan as kg', 'kg.id_kegiatan', '=', 'tg.id_kegiatan')
+                ->leftJoin('users as u', 'u.id_user', '=', 'p.id_user_verifikator')
+                ->leftJoin('users as u2', 'u2.id_user', '=', 'p.id_user_pencatat')
+                ->where('tg.id_rombel', $roster->id_rombel)
+                ->where('jb.kategori', '<>', 'Bulanan')
+                ->where('p.status', 'Terverifikasi')
+                ->orderBy('p.tanggal_bayar')
+                ->get([
+                    'p.tanggal_bayar',
+                    'jb.nama as jenis_biaya',
+                    'kg.nama_kegiatan',
+                    'ap.jumlah',
+                    'u.name as verifikator',
+                    'u2.name as pencatat',
+                ]);
         }
 
         return view('dashboard.print.kartu-spp', [
@@ -1047,6 +1072,7 @@ class SchoolDataController extends Controller
             'roster' => $roster,
             'parentNames' => $parentNames ?: '—',
             'monthlyRows' => array_values($monthlyRows),
+            'otherPayments' => $otherPayments,
             'principalName' => $principalName,
             'paymentSettings' => $this->resolvePaymentSettings(),
         ]);

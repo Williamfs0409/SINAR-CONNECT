@@ -264,12 +264,42 @@
                         <td class="center" style="font-size: 10.5px;">
                             @if ($row->penerima)
                                 {{ $row->penerima }}{{ $row->status ? ' ('.$row->status.')' : '' }}
+                            @elseif ($row->status === 'Belum Bayar')
+                                <span style="color: #8a4a63; font-style: italic;">Belum bayar</span>
                             @endif
                         </td>
                     </tr>
                 @endforeach
             </tbody>
         </table>
+
+        @if (($otherPayments ?? collect())->isNotEmpty())
+            <div style="margin-top: 10px;">
+                <div style="font-size: 11px; font-weight: 700; color: #3a0d1f; margin-bottom: 4px; text-transform: uppercase;">
+                    Pembayaran Kegiatan &amp; Pendaftaran Terverifikasi
+                </div>
+                <table class="spp-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 78px;">Tanggal</th>
+                            <th>Jenis Biaya</th>
+                            <th style="width: 82px;">Jumlah (Rp)</th>
+                            <th>Penerima</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($otherPayments as $op)
+                            <tr>
+                                <td class="center">{{ $op->tanggal_bayar ? date('d-m-Y', strtotime((string) $op->tanggal_bayar)) : '—' }}</td>
+                                <td>{{ $op->jenis_biaya }}{{ !empty($op->nama_kegiatan) ? ' — '.$op->nama_kegiatan : '' }}</td>
+                                <td class="num">{{ number_format((float) $op->jumlah, 0, ',', '.') }}</td>
+                                <td class="center" style="font-size: 10.5px;">{{ $op->verifikator ?: ($op->pencatat ?: 'Admin') }} (Lunas)</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
 
         <footer class="card-footer">
             <div class="note-box">
@@ -285,7 +315,7 @@
                 @endif
             </div>
             <div class="sign-box">
-                <div>Medan, {{ now('Asia/Jakarta')->translatedFormat('d F Y') }}</div>
+                <div>Medan, {{ now('Asia/Jakarta')->locale('id')->translatedFormat('d F Y') }}</div>
                 <div>Kepala Sekolah,</div>
                 <div class="sign-space"></div>
                 <div class="sign-name">{{ $principalName }}</div>

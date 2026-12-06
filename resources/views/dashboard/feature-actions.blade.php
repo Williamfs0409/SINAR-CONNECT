@@ -1872,13 +1872,23 @@
                         <strong>{{ $photo->nama_kegiatan }}</strong>
                         <small>{{ $photo->tanggal }} · {{ $photo->tahap }}{{ $photo->keterangan ? ' · '.$photo->keterangan : '' }}</small>
                     </a>
-                    @if (in_array($role, ['admin', 'principal', 'teacher'], true))
-                        <form method="POST" action="{{ route('database.activity.photo.destroy', ['document' => $photo->id_dokumentasi]) }}" class="database-photo-delete-form" data-confirm="Hapus foto dokumentasi '{{ $photo->nama_kegiatan }}' ini?">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="database-photo-delete-btn">Hapus foto</button>
-                        </form>
-                    @endif
+                    <div class="database-photo-actions">
+                        <a class="database-photo-download-btn" href="{{ route('database.activity.photo', ['document' => $photo->id_dokumentasi, 'download' => 1]) }}" download>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                <polyline points="7 10 12 15 17 10"/>
+                                <line x1="12" y1="15" x2="12" y2="3"/>
+                            </svg>
+                            <span>Unduh foto</span>
+                        </a>
+                        @if (in_array($role, ['admin', 'principal', 'teacher'], true))
+                            <form method="POST" action="{{ route('database.activity.photo.destroy', ['document' => $photo->id_dokumentasi]) }}" class="database-photo-delete-form" data-confirm="Hapus foto dokumentasi '{{ $photo->nama_kegiatan }}' ini?">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="database-photo-delete-btn">Hapus</button>
+                            </form>
+                        @endif
+                    </div>
                 </div>
             @empty
                 <p class="database-empty-note">Belum ada foto kegiatan.</p>

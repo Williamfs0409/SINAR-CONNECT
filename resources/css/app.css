@@ -6817,3 +6817,52 @@ body {
     font-size: 13.5px;
     color: #55708a;
 }
+
+/* Tombol Unduh & Hapus pada kartu Dokumentasi Kegiatan */
+.database-photo-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: auto;
+    padding-top: 4px;
+}
+
+.database-photo-actions .database-photo-delete-form {
+    margin-top: 0;
+    flex: 0 0 auto;
+}
+
+.database-photo-download-btn {
+    flex: 1 1 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border: 1px solid #bcd4ec;
+    border-radius: 7px;
+    background: #f0f7fe;
+    color: #1c578f;
+    font-size: 11.5px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+
+.database-photo-download-btn:hover {
+    background: #256db3;
+    border-color: #256db3;
+    color: #ffffff;
+}
+
+.database-photo-download-btn svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+}
+
+.database-photo-actions .database-photo-delete-btn {
+    padding: 6px 10px;
+    border-radius: 7px;
+    font-size: 11.5px;
+}

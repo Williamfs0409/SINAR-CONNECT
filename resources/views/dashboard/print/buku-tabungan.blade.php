@@ -254,7 +254,7 @@
 
         <footer class="ledger-footer">
             <div class="sign-box">
-                <div>Medan, {{ now('Asia/Jakarta')->translatedFormat('d F Y') }}</div>
+                <div>Medan, {{ now('Asia/Jakarta')->locale('id')->translatedFormat('d F Y') }}</div>
                 <div>Pengelola Tabungan / Kepala Sekolah,</div>
                 <div class="sign-space"></div>
                 <div class="sign-name">{{ $principalName }}</div>

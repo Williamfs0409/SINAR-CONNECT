@@ -2068,13 +2068,13 @@ class SchoolFeatureController extends Controller
         return back()->with('status', 'Foto dokumentasi kegiatan berhasil dihapus.');
     }
 
-    public function activityPhoto(int $documentId): StreamedResponse
+    public function activityPhoto(Request $request, int $documentId): StreamedResponse
     {
         $user = $this->userFor(['admin', 'principal', 'teacher', 'parent']);
         $document = DB::table('dokumentasi_kegiatan as d')
             ->join('kegiatan as k', 'k.id_kegiatan', '=', 'd.id_kegiatan')
             ->where('d.id_dokumentasi', $documentId)
-            ->first(['d.file_path', 'k.id_kegiatan', 'k.id_user_pembuat', 'k.seluruh_sekolah']);
+            ->first(['d.file_path', 'd.tahap', 'k.id_kegiatan', 'k.nama_kegiatan', 'k.tanggal', 'k.id_user_pembuat', 'k.seluruh_sekolah']);
         abort_unless($document !== null, 404);
 
         if ($user->role === 'teacher') {
@@ -2099,11 +2099,21 @@ class SchoolFeatureController extends Controller
             abort_unless($visible, 403);
         }
 
-        if ($document->file_path === 'kegiatan/sample-kegiatan.png') {
-            return $this->demoImageResponse('images/portfolio-demo-'.(($documentId % 3) + 1).'.jpg');
+        $isDownload = $request->boolean('download');
+        $slugName = Str::slug(trim(($document->nama_kegiatan ?? 'kegiatan').' '.($document->tanggal ?? '').' '.($document->tahap ?? '')));
+        if ($slugName === '') {
+            $slugName = 'dokumentasi-kegiatan';
         }
 
-        return $this->privateFileResponse($document->file_path);
+        if ($document->file_path === 'kegiatan/sample-kegiatan.png') {
+            $demoPath = 'images/portfolio-demo-'.(($documentId % 3) + 1).'.jpg';
+
+            return $this->demoImageResponse($demoPath, $isDownload, $slugName.'-'.$documentId.'.jpg');
+        }
+
+        $ext = strtolower(pathinfo((string) $document->file_path, PATHINFO_EXTENSION)) ?: 'jpg';
+
+        return $this->privateFileResponse($document->file_path, $isDownload, $slugName.'-'.$documentId.'.'.$ext);
     }
 
     public function registrationDocument(int $documentId): StreamedResponse
@@ -4096,7 +4106,7 @@ class SchoolFeatureController extends Controller
         return $user;
     }
 
-    private function privateFileResponse(string $path): StreamedResponse
+    private function privateFileResponse(string $path, bool $download = false, ?string $downloadName = null): StreamedResponse
     {
         $disk = Storage::disk('local');
         abort_unless($disk->exists($path), 404);
@@ -4107,6 +4117,7 @@ class SchoolFeatureController extends Controller
         }
 
         $mimeType = mime_content_type($disk->path($path));
+        $filename = $download && $downloadName ? $downloadName : basename($path);
 
         return response()->stream(function () use ($stream): void {
             try {
@@ -4118,8 +4129,8 @@ class SchoolFeatureController extends Controller
             'Content-Type' => $mimeType !== false ? $mimeType : 'application/octet-stream',
             'Content-Length' => (string) $disk->size($path),
             'Content-Disposition' => HeaderUtils::makeDisposition(
-                HeaderUtils::DISPOSITION_INLINE,
-                basename($path)
+                $download ? HeaderUtils::DISPOSITION_ATTACHMENT : HeaderUtils::DISPOSITION_INLINE,
+                $filename
             ),
         ]);
     }
@@ -4149,7 +4160,7 @@ class SchoolFeatureController extends Controller
         return 'images/portfolio-demo-'.(($portfolioId % 3) + 1).'.jpg';
     }
 
-    private function demoImageResponse(string $publicRelativePath): StreamedResponse
+    private function demoImageResponse(string $publicRelativePath, bool $download = false, ?string $downloadName = null): StreamedResponse
     {
         $absolutePath = public_path($publicRelativePath);
         abort_unless(is_file($absolutePath), 404);
@@ -4160,6 +4171,7 @@ class SchoolFeatureController extends Controller
         }
 
         $mimeType = mime_content_type($absolutePath);
+        $filename = $download && $downloadName ? $downloadName : basename($absolutePath);
 
         return response()->stream(function () use ($stream): void {
             try {
@@ -4172,8 +4184,8 @@ class SchoolFeatureController extends Controller
             'Content-Length' => (string) filesize($absolutePath),
             'Cache-Control' => 'public, max-age=3600',
             'Content-Disposition' => HeaderUtils::makeDisposition(
-                HeaderUtils::DISPOSITION_INLINE,
-                basename($absolutePath)
+                $download ? HeaderUtils::DISPOSITION_ATTACHMENT : HeaderUtils::DISPOSITION_INLINE,
+                $filename
             ),
         ]);
     }
