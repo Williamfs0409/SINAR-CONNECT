@@ -226,6 +226,10 @@ Route::middleware(['auth', EnsurePasswordChange::class, SetAuditUserContext::cla
         ->name('database.payment.proof');
     Route::get('/dashboard/pembayaran/{payment}/cetak', [SchoolDataController::class, 'printPayment'])
         ->name('database.payment.print');
+    Route::get('/dashboard/kartu-spp/{student}/cetak', [SchoolDataController::class, 'printSppCard'])
+        ->name('database.spp.print');
+    Route::get('/dashboard/tabungan/{student}/cetak', [SchoolDataController::class, 'printSavingsBook'])
+        ->name('database.savings.print');
     Route::post('/dashboard/tabungan', [SchoolFeatureController::class, 'storeSavings'])
         ->name('database.savings.store');
     Route::patch('/dashboard/tabungan/{transaction}', [SchoolFeatureController::class, 'updateSavings'])

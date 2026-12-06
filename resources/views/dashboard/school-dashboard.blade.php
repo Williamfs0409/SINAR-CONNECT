@@ -480,9 +480,9 @@
                         </div>
                     @else
                         @php
-                            $showActionColumn = (in_array($role, ['admin', 'principal'], true) && in_array($section, ['siswa', 'keluarga', 'pengguna', 'guru', 'kelas', 'tarif', 'diskon-siswa', 'tagihan', 'pembayaran', 'tabungan', 'pendaftaran', 'absensi', 'pembelajaran', 'tugas', 'nilai', 'perkembangan', 'rapor', 'kegiatan'], true))
+                            $showActionColumn = (in_array($role, ['admin', 'principal'], true) && in_array($section, ['siswa', 'keluarga', 'pengguna', 'guru', 'kelas', 'tarif', 'diskon-siswa', 'tagihan', 'pembayaran', 'tabungan', 'saldo-tabungan', 'pendaftaran', 'absensi', 'pembelajaran', 'tugas', 'nilai', 'perkembangan', 'rapor', 'kegiatan'], true))
                                 || ($role === 'teacher' && in_array($section, ['siswa', 'absensi', 'pembelajaran', 'tugas', 'nilai', 'perkembangan', 'rapor', 'kegiatan'], true))
-                                || ($role === 'parent' && in_array($section, ['siswa', 'rapor', 'pembayaran'], true));
+                                || ($role === 'parent' && in_array($section, ['siswa', 'rapor', 'tagihan', 'pembayaran', 'tabungan', 'saldo-tabungan'], true));
                         @endphp
                         <div class="database-table-wrap">
                             <table class="database-table">
@@ -776,51 +776,71 @@
                                                         </div>
                                                     @elseif ($section === 'tagihan')
                                                         <div class="database-row-actions">
-                                                            <details class="database-row-editor">
-                                                                <summary class="database-icon-button" aria-label="Edit tagihan {{ data_get($record, 'nama_lengkap') }}" title="Edit tagihan">
-                                                                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
-                                                                </summary>
-                                                                <form method="POST" action="{{ route('database.bills.update', ['bill' => data_get($record, 'id_tagihan')]) }}" class="database-row-editor-form">
+                                                            @if (data_get($record, 'id_siswa'))
+                                                                <a class="database-icon-button" href="{{ route('database.spp.print', ['student' => data_get($record, 'id_siswa')]) }}" target="_blank" rel="noopener" aria-label="Cetak Kartu SPP {{ data_get($record, 'nama_lengkap') }}" title="Cetak / PDF Kartu SPP">
+                                                                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                                                                </a>
+                                                            @endif
+                                                            @if (in_array($role, ['admin', 'principal'], true))
+                                                                <details class="database-row-editor">
+                                                                    <summary class="database-icon-button" aria-label="Edit tagihan {{ data_get($record, 'nama_lengkap') }}" title="Edit tagihan">
+                                                                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
+                                                                    </summary>
+                                                                    <form method="POST" action="{{ route('database.bills.update', ['bill' => data_get($record, 'id_tagihan')]) }}" class="database-row-editor-form">
+                                                                        @csrf
+                                                                        @method('PATCH')
+                                                                        <label>Nominal (Rp)<input type="number" name="nominal" value="{{ (int) data_get($record, 'total_tagihan') }}" min="0" step="1000" required></label>
+                                                                        <label>Diskon (Rp)<input type="number" name="diskon" value="0" min="0" step="1000" required></label>
+                                                                        <label>Jatuh tempo<input type="date" name="jatuh_tempo" value="{{ data_get($record, 'jatuh_tempo') }}" required></label>
+                                                                        <button class="database-button database-button-secondary" type="submit">Simpan tagihan</button>
+                                                                    </form>
+                                                                </details>
+                                                                <form method="POST" action="{{ route('database.bills.destroy', ['bill' => data_get($record, 'id_tagihan')]) }}" data-confirm="Hapus tagihan {{ data_get($record, 'jenis_biaya') }} untuk {{ data_get($record, 'nama_lengkap') }}? Tagihan yang sudah memiliki pembayaran akan ditolak.">
                                                                     @csrf
-                                                                    @method('PATCH')
-                                                                    <label>Nominal (Rp)<input type="number" name="nominal" value="{{ (int) data_get($record, 'total_tagihan') }}" min="0" step="1000" required></label>
-                                                                    <label>Diskon (Rp)<input type="number" name="diskon" value="0" min="0" step="1000" required></label>
-                                                                    <label>Jatuh tempo<input type="date" name="jatuh_tempo" value="{{ data_get($record, 'jatuh_tempo') }}" required></label>
-                                                                    <button class="database-button database-button-secondary" type="submit">Simpan tagihan</button>
+                                                                    @method('DELETE')
+                                                                    <button class="database-icon-button database-icon-button-danger" type="submit" aria-label="Hapus tagihan" title="Hapus tagihan">
+                                                                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>
+                                                                    </button>
                                                                 </form>
-                                                            </details>
-                                                            <form method="POST" action="{{ route('database.bills.destroy', ['bill' => data_get($record, 'id_tagihan')]) }}" data-confirm="Hapus tagihan {{ data_get($record, 'jenis_biaya') }} untuk {{ data_get($record, 'nama_lengkap') }}? Tagihan yang sudah memiliki pembayaran akan ditolak.">
-                                                                @csrf
-                                                                @method('DELETE')
-                                                                <button class="database-icon-button database-icon-button-danger" type="submit" aria-label="Hapus tagihan" title="Hapus tagihan">
-                                                                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>
-                                                                </button>
-                                                            </form>
+                                                            @endif
                                                         </div>
                                                     @elseif ($section === 'tabungan')
                                                         <div class="database-row-actions">
-                                                            <details class="database-row-editor">
-                                                                <summary class="database-icon-button" aria-label="Edit tabungan {{ data_get($record, 'nama_lengkap') }}" title="Edit transaksi tabungan">
-                                                                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
-                                                                </summary>
-                                                                <form method="POST" action="{{ route('database.savings.update', ['transaction' => data_get($record, 'id_transaksi')]) }}" class="database-row-editor-form">
+                                                            @if (data_get($record, 'id_siswa'))
+                                                                <a class="database-icon-button" href="{{ route('database.savings.print', ['student' => data_get($record, 'id_siswa')]) }}" target="_blank" rel="noopener" aria-label="Cetak Buku Tabungan {{ data_get($record, 'nama_lengkap') }}" title="Cetak / PDF Buku Tabungan">
+                                                                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                                                                </a>
+                                                            @endif
+                                                            @if (in_array($role, ['admin', 'principal'], true))
+                                                                <details class="database-row-editor">
+                                                                    <summary class="database-icon-button" aria-label="Edit tabungan {{ data_get($record, 'nama_lengkap') }}" title="Edit transaksi tabungan">
+                                                                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
+                                                                    </summary>
+                                                                    <form method="POST" action="{{ route('database.savings.update', ['transaction' => data_get($record, 'id_transaksi')]) }}" class="database-row-editor-form">
+                                                                        @csrf
+                                                                        @method('PATCH')
+                                                                        <label>Metode<select name="metode" required>
+                                                                            <option value="Tunai" @selected(data_get($record, 'metode') === 'Tunai')>Tunai</option>
+                                                                            <option value="Transfer" @selected(data_get($record, 'metode') === 'Transfer')>Transfer</option>
+                                                                        </select></label>
+                                                                        <label>Keterangan<input name="keterangan" value="{{ data_get($record, 'keterangan') }}" maxlength="255"></label>
+                                                                        <button class="database-button database-button-secondary" type="submit">Simpan perubahan</button>
+                                                                    </form>
+                                                                </details>
+                                                                <form method="POST" action="{{ route('database.savings.destroy', ['transaction' => data_get($record, 'id_transaksi')]) }}" data-confirm="Hapus transaksi tabungan {{ data_get($record, 'jenis') }} Rp {{ number_format((float) data_get($record, 'jumlah'), 0, ',', '.') }} untuk {{ data_get($record, 'nama_lengkap') }}?">
                                                                     @csrf
-                                                                    @method('PATCH')
-                                                                    <label>Metode<select name="metode" required>
-                                                                        <option value="Tunai" @selected(data_get($record, 'metode') === 'Tunai')>Tunai</option>
-                                                                        <option value="Transfer" @selected(data_get($record, 'metode') === 'Transfer')>Transfer</option>
-                                                                    </select></label>
-                                                                    <label>Keterangan<input name="keterangan" value="{{ data_get($record, 'keterangan') }}" maxlength="255"></label>
-                                                                    <button class="database-button database-button-secondary" type="submit">Simpan perubahan</button>
+                                                                    @method('DELETE')
+                                                                    <button class="database-icon-button database-icon-button-danger" type="submit" aria-label="Hapus transaksi tabungan" title="Hapus transaksi tabungan">
+                                                                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>
+                                                                    </button>
                                                                 </form>
-                                                            </details>
-                                                            <form method="POST" action="{{ route('database.savings.destroy', ['transaction' => data_get($record, 'id_transaksi')]) }}" data-confirm="Hapus transaksi tabungan {{ data_get($record, 'jenis') }} Rp {{ number_format((float) data_get($record, 'jumlah'), 0, ',', '.') }} untuk {{ data_get($record, 'nama_lengkap') }}?">
-                                                                @csrf
-                                                                @method('DELETE')
-                                                                <button class="database-icon-button database-icon-button-danger" type="submit" aria-label="Hapus transaksi tabungan" title="Hapus transaksi tabungan">
-                                                                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>
-                                                                </button>
-                                                            </form>
+                                                            @endif
+                                                        </div>
+                                                    @elseif ($section === 'saldo-tabungan' && data_get($record, 'id_siswa'))
+                                                        <div class="database-row-actions">
+                                                            <a class="database-icon-button" href="{{ route('database.savings.print', ['student' => data_get($record, 'id_siswa')]) }}" target="_blank" rel="noopener" aria-label="Cetak Buku Tabungan {{ data_get($record, 'nama_lengkap') }}" title="Cetak / PDF Buku Tabungan">
+                                                                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                                                            </a>
                                                         </div>
                                                     @elseif ($section === 'pembayaran' && data_get($record, 'id_pembayaran'))
                                                         <div class="database-row-actions">

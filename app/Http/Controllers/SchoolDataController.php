@@ -231,6 +231,7 @@ class SchoolDataController extends Controller
             'title' => 'Saldo Tabungan',
             'description' => 'Ringkasan saldo dan jumlah transaksi tabungan siswa.',
             'view' => 'v_saldo_tabungan',
+            'key' => 'id_siswa',
             'columns' => [
                 'nama_lengkap' => 'Nama siswa',
                 'jumlah_transaksi' => 'Jumlah transaksi',
@@ -892,6 +893,227 @@ class SchoolDataController extends Controller
             'amountInWords' => trim($this->terbilang((int) round($totalAmount))).' Rupiah',
             'studentNames' => $studentNames ?: '—',
             'classNames' => $classNames ?: '—',
+        ]);
+    }
+
+    public function printSppCard(int $student): View
+    {
+        $user = auth()->user();
+        abort_unless($user instanceof User, 403);
+
+        $role = $user->role;
+        abort_unless(in_array($role, ['admin', 'principal', 'parent'], true), 403);
+        $scope = $this->scopeFor($user, $role);
+
+        if ($role === 'parent') {
+            abort_unless(in_array($student, $scope['studentIds'], true), 403);
+        }
+
+        $studentRow = DB::table('siswa')->where('id_siswa', $student)->first();
+        abort_unless($studentRow !== null, 404);
+
+        $roster = DB::table('rombel_siswa as r')
+            ->join('kelas as k', 'k.id_kelas', '=', 'r.id_kelas')
+            ->join('tahun_ajaran as ta', 'ta.id_tahun_ajaran', '=', 'k.id_tahun_ajaran')
+            ->where('r.id_siswa', $student)
+            ->orderByDesc('ta.is_aktif')
+            ->orderByDesc('ta.tahun_mulai')
+            ->first(['r.id_rombel', 'k.nama_kelas', 'k.kelompok', 'ta.nama as tahun_ajaran', 'ta.tahun_mulai']);
+
+        $parentNames = '';
+        if (! empty($studentRow->id_keluarga) && Schema::hasTable('wali')) {
+            $parentNames = DB::table('wali')
+                ->where('id_keluarga', $studentRow->id_keluarga)
+                ->orderByRaw("FIELD(hubungan, 'Ayah', 'Ibu', 'Wali')")
+                ->pluck('nama_lengkap')
+                ->filter()
+                ->implode(' / ');
+        }
+
+        $principalName = 'Sri Hariati, S.Pt., S.Pd.AUD';
+        if (Schema::hasTable('guru')) {
+            $kepsek = DB::table('guru')
+                ->where('jabatan', 'Kepala Sekolah')
+                ->when(Schema::hasColumn('guru', 'status'), fn ($q) => $q->where('status', 'Aktif'))
+                ->first();
+            if ($kepsek) {
+                $principalName = trim(($kepsek->nama_lengkap ?? '').(! empty($kepsek->gelar_belakang) ? ', '.$kepsek->gelar_belakang : ''));
+            }
+        }
+
+        $monthsOrder = [
+            7 => 'Juli',
+            8 => 'Agustus',
+            9 => 'September',
+            10 => 'Oktober',
+            11 => 'November',
+            12 => 'Desember',
+            1 => 'Januari',
+            2 => 'Februari',
+            3 => 'Maret',
+            4 => 'April',
+            5 => 'Mei',
+            6 => 'Juni',
+        ];
+
+        $monthlyRows = [];
+        foreach ($monthsOrder as $monthNum => $monthName) {
+            $monthlyRows[$monthNum] = (object) [
+                'bulan' => $monthName,
+                'tanggal_bayar' => null,
+                'spp' => null,
+                'iqro' => null,
+                'status' => null,
+                'penerima' => null,
+            ];
+        }
+
+        if ($roster !== null && Schema::hasTable('tagihan') && Schema::hasTable('jenis_biaya')) {
+            $bills = DB::table('tagihan as tg')
+                ->join('jenis_biaya as jb', 'jb.id_jenis_biaya', '=', 'tg.id_jenis_biaya')
+                ->where('tg.id_rombel', $roster->id_rombel)
+                ->whereNotNull('tg.periode')
+                ->where('jb.kategori', 'Bulanan')
+                ->orderBy('tg.periode')
+                ->get(['tg.id_tagihan', 'tg.periode', 'tg.total_tagihan', 'jb.nama as jenis_biaya']);
+
+            $billIds = $bills->pluck('id_tagihan')->all();
+            $allocsByBill = collect();
+            if ($billIds !== [] && Schema::hasTable('alokasi_pembayaran') && Schema::hasTable('pembayaran')) {
+                $allocsByBill = DB::table('alokasi_pembayaran as ap')
+                    ->join('pembayaran as p', 'p.id_pembayaran', '=', 'ap.id_pembayaran')
+                    ->leftJoin('users as u', 'u.id_user', '=', 'p.id_user_verifikator')
+                    ->leftJoin('users as u2', 'u2.id_user', '=', 'p.id_user_pencatat')
+                    ->whereIn('ap.id_tagihan', $billIds)
+                    ->where('p.status', 'Terverifikasi')
+                    ->orderByDesc('p.tanggal_bayar')
+                    ->get([
+                        'ap.id_tagihan',
+                        'ap.jumlah',
+                        'p.tanggal_bayar',
+                        'u.name as verifikator',
+                        'u2.name as pencatat',
+                    ])
+                    ->groupBy('id_tagihan');
+            }
+
+            foreach ($bills as $bill) {
+                $monthNum = (int) date('n', strtotime((string) $bill->periode));
+                if (! isset($monthlyRows[$monthNum])) {
+                    continue;
+                }
+                $billAllocs = $allocsByBill->get($bill->id_tagihan, collect());
+                $paid = (float) $billAllocs->sum('jumlah');
+                $latestAlloc = $billAllocs->first();
+
+                if ($paid > 0) {
+                    $isIqro = stripos((string) $bill->jenis_biaya, 'iqro') !== false;
+                    if ($isIqro) {
+                        $monthlyRows[$monthNum]->iqro = ($monthlyRows[$monthNum]->iqro ?? 0) + $paid;
+                    } else {
+                        $monthlyRows[$monthNum]->spp = ($monthlyRows[$monthNum]->spp ?? 0) + $paid;
+                    }
+                    $monthlyRows[$monthNum]->tanggal_bayar = $latestAlloc?->tanggal_bayar;
+                    $monthlyRows[$monthNum]->penerima = $latestAlloc?->verifikator ?: $latestAlloc?->pencatat ?: 'Admin';
+                    $monthlyRows[$monthNum]->status = $paid >= (float) $bill->total_tagihan ? 'Lunas' : 'Sebagian';
+                }
+            }
+        }
+
+        return view('dashboard.print.kartu-spp', [
+            'student' => $studentRow,
+            'roster' => $roster,
+            'parentNames' => $parentNames ?: '—',
+            'monthlyRows' => array_values($monthlyRows),
+            'principalName' => $principalName,
+        ]);
+    }
+
+    public function printSavingsBook(int $student): View
+    {
+        $user = auth()->user();
+        abort_unless($user instanceof User, 403);
+
+        $role = $user->role;
+        abort_unless(in_array($role, ['admin', 'principal', 'parent'], true), 403);
+        $scope = $this->scopeFor($user, $role);
+
+        if ($role === 'parent') {
+            abort_unless(in_array($student, $scope['studentIds'], true), 403);
+        }
+
+        $studentRow = DB::table('siswa')->where('id_siswa', $student)->first();
+        abort_unless($studentRow !== null, 404);
+
+        $roster = DB::table('rombel_siswa as r')
+            ->join('kelas as k', 'k.id_kelas', '=', 'r.id_kelas')
+            ->join('tahun_ajaran as ta', 'ta.id_tahun_ajaran', '=', 'k.id_tahun_ajaran')
+            ->where('r.id_siswa', $student)
+            ->orderByDesc('ta.is_aktif')
+            ->orderByDesc('ta.tahun_mulai')
+            ->first(['k.nama_kelas', 'k.kelompok', 'ta.nama as tahun_ajaran']);
+
+        $rawTransactions = Schema::hasTable('transaksi_tabungan')
+            ? DB::table('transaksi_tabungan as tt')
+                ->leftJoin('users as u', 'u.id_user', '=', 'tt.id_user_pencatat')
+                ->where('tt.id_siswa', $student)
+                ->orderBy('tt.tanggal')
+                ->orderBy('tt.id_transaksi')
+                ->get([
+                    'tt.id_transaksi',
+                    'tt.tanggal',
+                    'tt.jenis',
+                    'tt.jumlah',
+                    'tt.metode',
+                    'tt.keterangan',
+                    'u.name as pencatat',
+                ])
+            : collect();
+
+        $runningBalance = 0.0;
+        $totalIn = 0.0;
+        $totalOut = 0.0;
+        $ledgerRows = $rawTransactions->map(function ($tx) use (&$runningBalance, &$totalIn, &$totalOut): object {
+            $amount = (float) $tx->jumlah;
+            $isDeposit = $tx->jenis === 'Setor';
+            if ($isDeposit) {
+                $runningBalance += $amount;
+                $totalIn += $amount;
+            } else {
+                $runningBalance -= $amount;
+                $totalOut += $amount;
+            }
+
+            return (object) [
+                'tanggal' => $tx->tanggal,
+                'masuk' => $isDeposit ? $amount : null,
+                'keluar' => ! $isDeposit ? $amount : null,
+                'sisa' => $runningBalance,
+                'metode' => $tx->metode,
+                'keterangan' => $tx->keterangan,
+                'pencatat' => $tx->pencatat ?: 'Petugas',
+            ];
+        });
+
+        $principalName = 'Sri Hariati, S.Pt., S.Pd.AUD';
+        if (Schema::hasTable('guru')) {
+            $kepsek = DB::table('guru')
+                ->where('jabatan', 'Kepala Sekolah')
+                ->when(Schema::hasColumn('guru', 'status'), fn ($q) => $q->where('status', 'Aktif'))
+                ->first();
+            if ($kepsek) {
+                $principalName = trim(($kepsek->nama_lengkap ?? '').(! empty($kepsek->gelar_belakang) ? ', '.$kepsek->gelar_belakang : ''));
+            }
+        }
+
+        return view('dashboard.print.buku-tabungan', [
+            'student' => $studentRow,
+            'roster' => $roster,
+            'ledgerRows' => $ledgerRows,
+            'totalIn' => $totalIn,
+            'totalOut' => $totalOut,
+            'finalBalance' => $runningBalance,
+            'principalName' => $principalName,
         ]);
     }
 
@@ -2182,6 +2404,9 @@ class SchoolDataController extends Controller
             $columns[] = 'id_siswa';
             $columns[] = 'id_kelas';
         }
+        if (($module['view'] ?? null) === 'v_tagihan_detail') {
+            $columns[] = 'id_siswa';
+        }
         $query = DB::table($module['view'])->select(array_unique($columns));
 
         $effectiveScope = $role === 'teacher'
@@ -2781,6 +3006,7 @@ class SchoolDataController extends Controller
             ->join('siswa as s', 's.id_siswa', '=', 'tt.id_siswa')
             ->select([
                 'tt.id_transaksi',
+                'tt.id_siswa',
                 's.nama_lengkap',
                 'tt.tanggal',
                 'tt.jenis',
