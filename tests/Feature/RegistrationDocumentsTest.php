@@ -116,7 +116,7 @@ class RegistrationDocumentsTest extends TestCase
         $this->createApplicationFor($parent, 1);
 
         $documents = [];
-        foreach (config('registration.required_documents') as $index => $jenis) {
+        foreach (array_values(config('registration.required_documents')) as $index => $jenis) {
             $id = DB::table('dokumen_pendaftaran')->insertGetId([
                 'id_pendaftaran' => 1,
                 'jenis' => $jenis,
@@ -146,7 +146,7 @@ class RegistrationDocumentsTest extends TestCase
         ]);
         $this->assertDatabaseHas('dokumen_pendaftaran', [
             'id_pendaftaran' => 1,
-            'jenis' => config('registration.required_documents')[0],
+            'jenis' => array_values(config('registration.required_documents'))[0],
             'status_verifikasi' => 'Valid',
             'catatan' => 'Jelas',
         ]);

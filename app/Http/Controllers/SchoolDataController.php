@@ -906,7 +906,7 @@ class SchoolDataController extends Controller
         $scope = $this->scopeFor($user, $role);
 
         if ($role === 'parent') {
-            abort_unless(in_array($student, $scope['studentIds'], true), 403);
+            abort_unless(in_array($student, array_map('intval', $scope['studentIds']), true), 403);
         }
 
         $studentRow = DB::table('siswa')->where('id_siswa', $student)->first();
@@ -924,7 +924,7 @@ class SchoolDataController extends Controller
         if (! empty($studentRow->id_keluarga) && Schema::hasTable('wali')) {
             $parentNames = DB::table('wali')
                 ->where('id_keluarga', $studentRow->id_keluarga)
-                ->orderByRaw("FIELD(hubungan, 'Ayah', 'Ibu', 'Wali')")
+                ->orderByRaw("CASE hubungan WHEN 'Ayah' THEN 1 WHEN 'Ibu' THEN 2 ELSE 3 END")
                 ->pluck('nama_lengkap')
                 ->filter()
                 ->implode(' / ');
@@ -1039,7 +1039,7 @@ class SchoolDataController extends Controller
         $scope = $this->scopeFor($user, $role);
 
         if ($role === 'parent') {
-            abort_unless(in_array($student, $scope['studentIds'], true), 403);
+            abort_unless(in_array($student, array_map('intval', $scope['studentIds']), true), 403);
         }
 
         $studentRow = DB::table('siswa')->where('id_siswa', $student)->first();

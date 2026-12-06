@@ -136,12 +136,14 @@ Route::middleware(['auth', EnsurePasswordChange::class, SetAuditUserContext::cla
         ->name('database.student-discount.remove');
     Route::post('/dashboard/diskon', [SchoolFeatureController::class, 'storeDiscountCategory'])
         ->name('database.discount.store');
-    Route::post('/dashboard/pendaftaran/{registration}/status', [SchoolFeatureController::class, 'reviewRegistration'])
-        ->name('database.registration.review');
-    Route::patch('/dashboard/pendaftaran/{registration}', [SchoolFeatureController::class, 'updateRegistration'])
-        ->name('database.registration.update');
     Route::patch('/dashboard/pendaftaran/pengaturan', [SchoolFeatureController::class, 'updateRegistrationStatus'])
         ->name('database.registration.settings.update');
+    Route::post('/dashboard/pendaftaran/{registration}/status', [SchoolFeatureController::class, 'reviewRegistration'])
+        ->whereNumber('registration')
+        ->name('database.registration.review');
+    Route::patch('/dashboard/pendaftaran/{registration}', [SchoolFeatureController::class, 'updateRegistration'])
+        ->whereNumber('registration')
+        ->name('database.registration.update');
     Route::post('/dashboard/pendaftaran/{registration}/dokumen', [SchoolFeatureController::class, 'uploadRegistrationDocuments'])
         ->name('database.registration.documents.upload');
     Route::post('/dashboard/pendaftaran/{registration}/ajukan-ulang', [SchoolFeatureController::class, 'resubmitRegistration'])
