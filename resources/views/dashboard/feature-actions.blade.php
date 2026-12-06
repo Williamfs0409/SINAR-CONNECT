@@ -2182,8 +2182,16 @@
                 <label>Nomor KK (16 digit)<input name="no_kk" maxlength="16" pattern="[0-9]{16}" placeholder="16 digit angka"></label>
                 <label>Nomor HP / WhatsApp utama<input name="nomor" maxlength="16" placeholder="0812..."></label>
                 <label>Nama Ayah<input name="nama_ayah" maxlength="100"></label>
+                <label>Pekerjaan Ayah<input name="pekerjaan_ayah" maxlength="100" placeholder="Contoh: Wiraswasta"></label>
+                <label>Pendidikan Ayah<input name="pendidikan_ayah" maxlength="30" placeholder="Contoh: S1 / SMA"></label>
+                <label>Tempat lahir Ayah<input name="tempat_lahir_ayah" maxlength="100"></label>
+                <label>Tanggal lahir Ayah<input type="date" name="tanggal_lahir_ayah" max="{{ now('Asia/Jakarta')->toDateString() }}"></label>
                 <label>Nama Ibu<input name="nama_ibu" maxlength="100"></label>
-                <label>Nama Wali (opsional)<input name="nama_wali" maxlength="100"></label>
+                <label>Pekerjaan Ibu<input name="pekerjaan_ibu" maxlength="100" placeholder="Contoh: Ibu Rumah Tangga"></label>
+                <label>Pendidikan Ibu<input name="pendidikan_ibu" maxlength="30" placeholder="Contoh: S1 / SMA"></label>
+                <label>Tempat lahir Ibu<input name="tempat_lahir_ibu" maxlength="100"></label>
+                <label>Tanggal lahir Ibu<input type="date" name="tanggal_lahir_ibu" max="{{ now('Asia/Jakarta')->toDateString() }}"></label>
+                <label class="database-form-wide">Nama Wali (opsional)<input name="nama_wali" maxlength="100"></label>
                 <label class="database-form-wide">Alamat keluarga<textarea name="alamat" rows="2" maxlength="2000"></textarea></label>
                 <div class="database-form-wide"><button class="database-button" type="submit">Simpan keluarga baru</button></div>
             </form>

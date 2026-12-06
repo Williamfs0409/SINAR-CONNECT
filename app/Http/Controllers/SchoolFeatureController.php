@@ -246,7 +246,18 @@ class SchoolFeatureController extends Controller
             'no_kk' => ['nullable', 'digits:16'],
             'alamat' => ['nullable', 'string', 'max:2000'],
             'wali_name' => ['nullable', 'string', 'max:100'],
-            'hubungan' => ['required_with:wali_name', Rule::in(['Ayah', 'Ibu', 'Wali'])],
+            'hubungan' => ['required_with:wali_name', 'nullable', Rule::in(['Ayah', 'Ibu', 'Wali'])],
+            'nama_ayah' => ['nullable', 'string', 'max:100'],
+            'tempat_lahir_ayah' => ['nullable', 'string', 'max:100'],
+            'tanggal_lahir_ayah' => ['nullable', 'date', 'before_or_equal:today'],
+            'pendidikan_ayah' => ['nullable', 'string', 'max:30'],
+            'pekerjaan_ayah' => ['nullable', 'string', 'max:100'],
+            'nama_ibu' => ['nullable', 'string', 'max:100'],
+            'tempat_lahir_ibu' => ['nullable', 'string', 'max:100'],
+            'tanggal_lahir_ibu' => ['nullable', 'date', 'before_or_equal:today'],
+            'pendidikan_ibu' => ['nullable', 'string', 'max:30'],
+            'pekerjaan_ibu' => ['nullable', 'string', 'max:100'],
+            'nama_wali' => ['nullable', 'string', 'max:100'],
             'nomor' => ['nullable', 'string', 'max:16'],
         ]);
 
@@ -263,7 +274,74 @@ class SchoolFeatureController extends Controller
                 'updated_at' => now(),
             ]);
 
-            if (filled($data['wali_name'] ?? null)) {
+            $hasBirthPlace = Schema::hasColumn('wali', 'tempat_lahir');
+            $hasBirthDate = Schema::hasColumn('wali', 'tanggal_lahir');
+            $hasEducation = Schema::hasColumn('wali', 'pendidikan');
+            $hasOccupation = Schema::hasColumn('wali', 'pekerjaan');
+
+            $upsertGuardian = function (string $relation, ?string $name, array $extra) use ($familyId, $hasBirthPlace, $hasBirthDate, $hasEducation, $hasOccupation): void {
+                $existing = DB::table('wali')
+                    ->where('id_keluarga', $familyId)
+                    ->where('hubungan', $relation)
+                    ->first();
+
+                $extraPayload = [];
+                if ($hasBirthPlace && array_key_exists('tempat_lahir', $extra)) {
+                    $extraPayload['tempat_lahir'] = filled($extra['tempat_lahir']) ? $extra['tempat_lahir'] : null;
+                }
+                if ($hasBirthDate && array_key_exists('tanggal_lahir', $extra)) {
+                    $extraPayload['tanggal_lahir'] = filled($extra['tanggal_lahir']) ? $extra['tanggal_lahir'] : null;
+                }
+                if ($hasEducation && array_key_exists('pendidikan', $extra)) {
+                    $extraPayload['pendidikan'] = filled($extra['pendidikan']) ? $extra['pendidikan'] : null;
+                }
+                if ($hasOccupation && array_key_exists('pekerjaan', $extra)) {
+                    $extraPayload['pekerjaan'] = filled($extra['pekerjaan']) ? $extra['pekerjaan'] : null;
+                }
+
+                if ($existing) {
+                    $update = $extraPayload;
+                    if (filled($name)) {
+                        $update['nama_lengkap'] = $name;
+                    }
+                    if ($update !== []) {
+                        $update['updated_at'] = now();
+                        DB::table('wali')->where('id_wali', $existing->id_wali)->update($update);
+                    }
+                } elseif (filled($name)) {
+                    DB::table('wali')->insert(array_merge([
+                        'id_keluarga' => $familyId,
+                        'hubungan' => $relation,
+                        'nama_lengkap' => $name,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ], $extraPayload));
+                }
+            };
+
+            $hasStructuredFields = array_key_exists('nama_ayah', $data)
+                || array_key_exists('nama_ibu', $data)
+                || array_key_exists('nama_wali', $data)
+                || array_key_exists('pekerjaan_ayah', $data)
+                || array_key_exists('pekerjaan_ibu', $data);
+
+            if ($hasStructuredFields) {
+                $upsertGuardian('Ayah', $data['nama_ayah'] ?? null, [
+                    'tempat_lahir' => $data['tempat_lahir_ayah'] ?? null,
+                    'tanggal_lahir' => $data['tanggal_lahir_ayah'] ?? null,
+                    'pendidikan' => $data['pendidikan_ayah'] ?? null,
+                    'pekerjaan' => $data['pekerjaan_ayah'] ?? null,
+                ]);
+                $upsertGuardian('Ibu', $data['nama_ibu'] ?? null, [
+                    'tempat_lahir' => $data['tempat_lahir_ibu'] ?? null,
+                    'tanggal_lahir' => $data['tanggal_lahir_ibu'] ?? null,
+                    'pendidikan' => $data['pendidikan_ibu'] ?? null,
+                    'pekerjaan' => $data['pekerjaan_ibu'] ?? null,
+                ]);
+                if (filled($data['nama_wali'] ?? null)) {
+                    $upsertGuardian('Wali', $data['nama_wali'], []);
+                }
+            } elseif (filled($data['wali_name'] ?? null)) {
                 $matchingRelation = DB::table('wali')
                     ->where('id_keluarga', $familyId)
                     ->where('hubungan', $data['hubungan'])
@@ -327,7 +405,15 @@ class SchoolFeatureController extends Controller
             'no_kk' => ['nullable', 'digits:16', Rule::unique('keluarga', 'no_kk')],
             'alamat' => ['nullable', 'string', 'max:2000'],
             'nama_ayah' => ['nullable', 'string', 'max:100'],
+            'tempat_lahir_ayah' => ['nullable', 'string', 'max:100'],
+            'tanggal_lahir_ayah' => ['nullable', 'date', 'before_or_equal:today'],
+            'pendidikan_ayah' => ['nullable', 'string', 'max:30'],
+            'pekerjaan_ayah' => ['nullable', 'string', 'max:100'],
             'nama_ibu' => ['nullable', 'string', 'max:100'],
+            'tempat_lahir_ibu' => ['nullable', 'string', 'max:100'],
+            'tanggal_lahir_ibu' => ['nullable', 'date', 'before_or_equal:today'],
+            'pendidikan_ibu' => ['nullable', 'string', 'max:30'],
+            'pekerjaan_ibu' => ['nullable', 'string', 'max:100'],
             'nama_wali' => ['nullable', 'string', 'max:100'],
             'nomor' => ['nullable', 'string', 'max:16'],
         ]);
@@ -346,14 +432,38 @@ class SchoolFeatureController extends Controller
                 'updated_at' => now(),
             ]);
 
-            foreach (['Ayah' => 'nama_ayah', 'Ibu' => 'nama_ibu', 'Wali' => 'nama_wali'] as $relation => $field) {
-                if (filled($data[$field] ?? null)) {
-                    DB::table('wali')->insert([
+            $hasBirthPlace = Schema::hasColumn('wali', 'tempat_lahir');
+            $hasBirthDate = Schema::hasColumn('wali', 'tanggal_lahir');
+            $hasEducation = Schema::hasColumn('wali', 'pendidikan');
+            $hasOccupation = Schema::hasColumn('wali', 'pekerjaan');
+
+            $guardianSpecs = [
+                'Ayah' => ['name' => 'nama_ayah', 'birthplace' => 'tempat_lahir_ayah', 'birthdate' => 'tanggal_lahir_ayah', 'education' => 'pendidikan_ayah', 'occupation' => 'pekerjaan_ayah'],
+                'Ibu' => ['name' => 'nama_ibu', 'birthplace' => 'tempat_lahir_ibu', 'birthdate' => 'tanggal_lahir_ibu', 'education' => 'pendidikan_ibu', 'occupation' => 'pekerjaan_ibu'],
+                'Wali' => ['name' => 'nama_wali', 'birthplace' => null, 'birthdate' => null, 'education' => null, 'occupation' => null],
+            ];
+
+            foreach ($guardianSpecs as $relation => $spec) {
+                if (filled($data[$spec['name']] ?? null)) {
+                    $row = [
                         'id_keluarga' => $familyId,
                         'hubungan' => $relation,
-                        'nama_lengkap' => $data[$field],
+                        'nama_lengkap' => $data[$spec['name']],
                         'created_at' => now(),
-                    ]);
+                    ];
+                    if ($hasBirthPlace && $spec['birthplace'] && filled($data[$spec['birthplace']] ?? null)) {
+                        $row['tempat_lahir'] = $data[$spec['birthplace']];
+                    }
+                    if ($hasBirthDate && $spec['birthdate'] && filled($data[$spec['birthdate']] ?? null)) {
+                        $row['tanggal_lahir'] = $data[$spec['birthdate']];
+                    }
+                    if ($hasEducation && $spec['education'] && filled($data[$spec['education']] ?? null)) {
+                        $row['pendidikan'] = $data[$spec['education']];
+                    }
+                    if ($hasOccupation && $spec['occupation'] && filled($data[$spec['occupation']] ?? null)) {
+                        $row['pekerjaan'] = $data[$spec['occupation']];
+                    }
+                    DB::table('wali')->insert($row);
                 }
             }
 

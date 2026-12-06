@@ -167,7 +167,12 @@
                 <div>
                     <h1>TK Swasta Najmah Rugayah Darus</h1>
                     <p>Jl. Kapten Muslim No. 51, Medan Helvetia · Telp. (061) 8450533</p>
-                    <p>NPSN: 69797412 · Akreditasi A · BSI 7276048637 a.n. Sri Hariati</p>
+                    @php
+                        $bankText = ! empty($paymentSettings)
+                            ? trim(($paymentSettings->bank_name ?? '').' '.($paymentSettings->account_number ?? '').(! empty($paymentSettings->account_holder) ? ' a.n. '.$paymentSettings->account_holder : ''))
+                            : 'BSI 7276048637 a.n. Sri Hariati';
+                    @endphp
+                    <p>NPSN: 69797412 · Akreditasi A · {{ $bankText }}</p>
                 </div>
             </div>
             <div class="receipt-meta">
@@ -222,7 +227,7 @@
                 <div>Medan, {{ ! empty($payment->tanggal_bayar) ? \Carbon\Carbon::parse($payment->tanggal_bayar)->locale('id')->translatedFormat('d F Y') : now('Asia/Jakarta')->locale('id')->translatedFormat('d F Y') }}</div>
                 <div>Penerima / Bendahara Sekolah</div>
                 <div class="signer-space"></div>
-                <div class="signer-name">( Sri Hariati, S.Pt., S.Pd.AUD )</div>
+                <div class="signer-name">( {{ $principalName ?? 'Sri Hariati, S.Pt., S.Pd.AUD' }} )</div>
             </div>
         </div>
     </section>

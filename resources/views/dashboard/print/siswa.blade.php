@@ -298,7 +298,7 @@
                 <div>Mengetahui,</div>
                 <div>Kepala TK Swasta Najmah Rugayah Darus</div>
                 <div class="sig-space"></div>
-                <div class="sig-name">( Sri Hariati, S.Pt., S.Pd.AUD )</div>
+                <div class="sig-name">( {{ $principalName ?? 'Sri Hariati, S.Pt., S.Pd.AUD' }} )</div>
             </div>
             <div>
                 <div>Medan, {{ now('Asia/Jakarta')->locale('id')->translatedFormat('d F Y') }}</div>

@@ -276,8 +276,13 @@
                 <strong>Catatan :</strong>
                 Uang Sekolah selambat-lambatnya<br>
                 Dibayar Tgl. 10 tiap bulan.<br>
-                Transfer: BSI 7276048637<br>
-                a.n. Sri Hariati
+                @if (! empty($paymentSettings))
+                    Transfer: {{ $paymentSettings->bank_name }} {{ $paymentSettings->account_number }}<br>
+                    a.n. {{ $paymentSettings->account_holder }}
+                @else
+                    Transfer: BSI 7276048637<br>
+                    a.n. Sri Hariati
+                @endif
             </div>
             <div class="sign-box">
                 <div>Medan, {{ now('Asia/Jakarta')->translatedFormat('d F Y') }}</div>

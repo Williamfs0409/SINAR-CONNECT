@@ -756,6 +756,7 @@ class SchoolDataController extends Controller
             'contacts' => $contacts,
             'roster' => $roster,
             'homeroomTeacher' => $homeroomTeacher,
+            'principalName' => $this->resolvePrincipalName(),
             'hideSensitive' => $hideSensitive,
             'maskSensitive' => $maskSensitive,
         ]);
@@ -912,6 +913,8 @@ class SchoolDataController extends Controller
             'amountInWords' => trim($this->terbilang((int) round($totalAmount))).' Rupiah',
             'studentNames' => $studentNames ?: '—',
             'classNames' => $classNames ?: '—',
+            'principalName' => $this->resolvePrincipalName(),
+            'paymentSettings' => $this->resolvePaymentSettings(),
         ]);
     }
 
@@ -1045,6 +1048,7 @@ class SchoolDataController extends Controller
             'parentNames' => $parentNames ?: '—',
             'monthlyRows' => array_values($monthlyRows),
             'principalName' => $principalName,
+            'paymentSettings' => $this->resolvePaymentSettings(),
         ]);
     }
 
@@ -1607,8 +1611,13 @@ class SchoolDataController extends Controller
                             'f.no_kk',
                             'f.alamat',
                             DB::raw("CONCAT_WS(' / ', vf.nama_ayah, vf.nama_ibu) as wali_names"),
-                            DB::raw('COALESCE(vf.jumlah_anak, 0) as jumlah_siswa'),
-                        ]);
+                        ])
+                        ->selectSub(
+                            DB::table('siswa as s')
+                                ->whereColumn('s.id_keluarga', 'f.id_keluarga')
+                                ->selectRaw('COUNT(*)'),
+                            'jumlah_siswa'
+                        );
                 } else {
                     $dupFamilyQuery->select([
                         'f.id_keluarga',
@@ -2672,7 +2681,7 @@ class SchoolDataController extends Controller
             ? "GROUP_CONCAT(s.nama_lengkap, ', ')"
             : "GROUP_CONCAT(s.nama_lengkap ORDER BY s.nama_lengkap SEPARATOR ', ')";
 
-        return DB::table('keluarga as f')
+        $query = DB::table('keluarga as f')
             ->leftJoin('v_keluarga_lengkap as vf', 'vf.id_keluarga', '=', 'f.id_keluarga')
             ->leftJoin('users as u', 'u.id_user', '=', 'f.id_user')
             ->select([
@@ -2736,8 +2745,27 @@ class SchoolDataController extends Controller
                     ->limit(1)
                     ->select('k.nomor'),
                 'edit_primary_phone'
-            )
-            ->orderBy('f.id_keluarga');
+            );
+
+        if (Schema::hasTable('wali')) {
+            foreach (['ayah' => 'Ayah', 'ibu' => 'Ibu'] as $slug => $rel) {
+                foreach (['tempat_lahir', 'tanggal_lahir', 'pendidikan', 'pekerjaan'] as $col) {
+                    if (Schema::hasColumn('wali', $col)) {
+                        $query->selectSub(
+                            DB::table('wali as w')
+                                ->whereColumn('w.id_keluarga', 'f.id_keluarga')
+                                ->where('w.hubungan', $rel)
+                                ->orderBy('w.id_wali')
+                                ->limit(1)
+                                ->select('w.'.$col),
+                            'edit_'.$slug.'_'.$col
+                        );
+                    }
+                }
+            }
+        }
+
+        return $query->orderBy('f.id_keluarga');
     }
 
     private function classQuery(array $scope, string $role): Builder
@@ -3378,5 +3406,32 @@ class SchoolDataController extends Controller
     private function hasTableOrView(string $name): bool
     {
         return Schema::hasTable($name) || Schema::hasView($name);
+    }
+
+    private function resolvePrincipalName(): string
+    {
+        if (Schema::hasTable('guru')) {
+            $kepsek = DB::table('guru')
+                ->where('jabatan', 'Kepala Sekolah')
+                ->when(Schema::hasColumn('guru', 'status'), fn ($q) => $q->where('status', 'Aktif'))
+                ->first();
+            if ($kepsek) {
+                $full = trim(($kepsek->nama_lengkap ?? '').(! empty($kepsek->gelar_belakang) ? ', '.$kepsek->gelar_belakang : ''));
+                if ($full !== '') {
+                    return $full;
+                }
+            }
+        }
+
+        return 'Sri Hariati, S.Pt., S.Pd.AUD';
+    }
+
+    private function resolvePaymentSettings(): ?object
+    {
+        if (! Schema::hasTable('payment_settings')) {
+            return null;
+        }
+
+        return DB::table('payment_settings')->first();
     }
 }

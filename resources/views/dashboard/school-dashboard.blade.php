@@ -606,15 +606,21 @@
                                                                     @method('PATCH')
                                                                     <label>Nomor KK<input name="no_kk" value="{{ data_get($record, 'no_kk') }}" maxlength="16" inputmode="numeric"></label>
                                                                     <label>Alamat<textarea name="alamat" rows="2" maxlength="2000">{{ data_get($record, 'alamat') }}</textarea></label>
-                                                                    <label>Nama wali / orang tua<input name="wali_name" value="{{ data_get($record, 'edit_wali_name') }}" maxlength="100"></label>
-                                                                    <label>Hubungan<select name="hubungan">
-                                                                        <option value="">— Pilih jika mengisi nama wali —</option>
-                                                                        @foreach (['Ayah', 'Ibu', 'Wali'] as $relationship)
-                                                                            <option value="{{ $relationship }}" @selected(data_get($record, 'edit_wali_relationship') === $relationship)>{{ $relationship }}</option>
-                                                                        @endforeach
-                                                                    </select></label>
-                                                                    <label>Nomor kontak<input name="nomor" value="{{ data_get($record, 'edit_primary_phone') }}" maxlength="16" inputmode="tel"></label>
-                                                                    <small>Nomor wali atau kontak yang dikosongkan tidak akan diubah.</small>
+                                                                    <label>Nomor kontak utama<input name="nomor" value="{{ data_get($record, 'edit_primary_phone') }}" maxlength="16" inputmode="tel"></label>
+                                                                    <hr style="border: 0; border-top: 1px dashed #d5e3f0; margin: 2px 0;">
+                                                                    <label>Nama Ayah<input name="nama_ayah" value="{{ data_get($record, 'nama_ayah') }}" maxlength="100"></label>
+                                                                    <label>Tempat lahir Ayah<input name="tempat_lahir_ayah" value="{{ data_get($record, 'edit_ayah_tempat_lahir') }}" maxlength="100"></label>
+                                                                    <label>Tanggal lahir Ayah<input type="date" name="tanggal_lahir_ayah" value="{{ data_get($record, 'edit_ayah_tanggal_lahir') }}" max="{{ now('Asia/Jakarta')->toDateString() }}"></label>
+                                                                    <label>Pendidikan Ayah<input name="pendidikan_ayah" value="{{ data_get($record, 'edit_ayah_pendidikan') }}" maxlength="30" placeholder="Contoh: S1 / SMA"></label>
+                                                                    <label>Pekerjaan Ayah<input name="pekerjaan_ayah" value="{{ data_get($record, 'edit_ayah_pekerjaan') }}" maxlength="100" placeholder="Contoh: Wiraswasta / PNS"></label>
+                                                                    <hr style="border: 0; border-top: 1px dashed #d5e3f0; margin: 2px 0;">
+                                                                    <label>Nama Ibu<input name="nama_ibu" value="{{ data_get($record, 'nama_ibu') }}" maxlength="100"></label>
+                                                                    <label>Tempat lahir Ibu<input name="tempat_lahir_ibu" value="{{ data_get($record, 'edit_ibu_tempat_lahir') }}" maxlength="100"></label>
+                                                                    <label>Tanggal lahir Ibu<input type="date" name="tanggal_lahir_ibu" value="{{ data_get($record, 'edit_ibu_tanggal_lahir') }}" max="{{ now('Asia/Jakarta')->toDateString() }}"></label>
+                                                                    <label>Pendidikan Ibu<input name="pendidikan_ibu" value="{{ data_get($record, 'edit_ibu_pendidikan') }}" maxlength="30" placeholder="Contoh: S1 / SMA"></label>
+                                                                    <label>Pekerjaan Ibu<input name="pekerjaan_ibu" value="{{ data_get($record, 'edit_ibu_pekerjaan') }}" maxlength="100" placeholder="Contoh: Ibu Rumah Tangga"></label>
+                                                                    <hr style="border: 0; border-top: 1px dashed #d5e3f0; margin: 2px 0;">
+                                                                    <label>Nama Wali (opsional)<input name="nama_wali" value="{{ data_get($record, 'nama_wali') }}" maxlength="100"></label>
                                                                     <button class="database-button database-button-secondary" type="submit">Simpan perubahan</button>
                                                                 </form>
                                                             </details>
