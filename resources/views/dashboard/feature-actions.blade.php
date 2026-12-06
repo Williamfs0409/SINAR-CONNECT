@@ -1344,6 +1344,101 @@
     </section>
 @endif
 
+@if ($section === 'nilai' && !empty($actions['selectedIqroRoster']) && ($actions['iqroMatrixGroups'] ?? collect())->isNotEmpty())
+    @php
+        $iqroRoster = $actions['selectedIqroRoster'];
+        $iqroScales = ['BB', 'MB', 'BSH', 'BSB'];
+    @endphp
+    <section class="database-action-panel">
+        <div class="database-section-heading">
+            <div>
+                <h2>Lembar Rapor Iqro' 2 Semester</h2>
+                <p>Tampilan matriks penilaian Iqro' per murid (Semester I &amp; Semester II) sesuai format rapor resmi TK Swasta Najmah Rugayah Darus.</p>
+            </div>
+        </div>
+        @if (($actions['iqroMatrixRosters'] ?? collect())->count() > 1)
+            <form method="GET" action="{{ route('dashboard.feature', ['section' => 'nilai']) }}" class="database-form-grid" style="margin-bottom: 14px;">
+                <label class="database-form-wide">Pilih murid (Nama / No. siswa)
+                    <select name="rombel_id" onchange="this.form.submit()" data-searchable-select data-search-placeholder="Ketik nama atau no. siswa...">
+                        @foreach ($actions['iqroMatrixRosters'] as $rosterOpt)
+                            <option value="{{ $rosterOpt->id_rombel }}" @selected((int) $rosterOpt->id_rombel === (int) $iqroRoster->id_rombel)>
+                                {{ $rosterOpt->nama_lengkap }}{{ !empty($rosterOpt->no_induk) ? ' · No. '.$rosterOpt->no_induk : '' }} · {{ $rosterOpt->nama_kelas }} ({{ $rosterOpt->kelompok }})
+                            </option>
+                        @endforeach
+                    </select>
+                </label>
+            </form>
+        @endif
+
+        <div class="web-rapor-sheet">
+            <div class="web-rapor-head">
+                <div>
+                    <span class="web-rapor-kicker">TK Swasta Najmah Rugayah Darus · NPSN 69797412</span>
+                    <h3>Penilaian Iqro' — {{ $iqroRoster->nama_lengkap }}</h3>
+                </div>
+                <span class="web-rapor-status">{{ $iqroRoster->nama_kelas }} ({{ $iqroRoster->kelompok }}){{ !empty($iqroRoster->tahun_ajaran) ? ' · T.A. '.$iqroRoster->tahun_ajaran : '' }}</span>
+            </div>
+
+            <div class="web-iqro-matrix-wrap">
+                <table class="web-iqro-matrix">
+                    <thead>
+                        <tr>
+                            <th rowspan="2" style="width: 46px;">No</th>
+                            <th rowspan="2" style="text-align: left;">Indikator</th>
+                            <th colspan="4">Semester I (Ganjil)</th>
+                            <th colspan="4">Semester II (Genap)</th>
+                        </tr>
+                        <tr>
+                            @foreach ($iqroScales as $scale)
+                                <th>{{ $scale }}</th>
+                            @endforeach
+                            @foreach ($iqroScales as $scale)
+                                <th>{{ $scale }}</th>
+                            @endforeach
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @php $rowNo = 1; @endphp
+                        @foreach ($actions['iqroMatrixGroups'] as $category => $items)
+                            <tr class="web-iqro-cat-row">
+                                <td colspan="10">{{ $category }}</td>
+                            </tr>
+                            @foreach ($items as $item)
+                                <tr>
+                                    <td style="text-align: center;">{{ $rowNo++ }}</td>
+                                    <td>{{ $item->nama }}</td>
+                                    @foreach ($iqroScales as $scale)
+                                        @php $active1 = ($item->semester_1 === $scale); @endphp
+                                        <td class="web-iqro-check {{ $active1 ? 'is-active' : '' }}">{!! $active1 ? '&#10003;' : '' !!}</td>
+                                    @endforeach
+                                    @foreach ($iqroScales as $scale)
+                                        @php $active2 = ($item->semester_2 === $scale); @endphp
+                                        <td class="web-iqro-check {{ $active2 ? 'is-active' : '' }}">{!! $active2 ? '&#10003;' : '' !!}</td>
+                                    @endforeach
+                                </tr>
+                            @endforeach
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="web-iqro-legend">
+                <span><strong>BB</strong> = Belum Berkembang</span>
+                <span><strong>MB</strong> = Mulai Berkembang</span>
+                <span><strong>BSH</strong> = Berkembang Sesuai Harapan</span>
+                <span><strong>BSB</strong> = Berkembang Sangat Baik</span>
+            </div>
+
+            @if (!empty($actions['selectedIqroReportId']))
+                <div class="web-rapor-actions">
+                    <a class="database-button" href="{{ route('database.report.print', ['report' => $actions['selectedIqroReportId'], 'bagian' => 'iqro']) }}" target="_blank" rel="noopener">Cetak / PDF Rapor Iqro'</a>
+                    <a class="database-button database-button-secondary" href="{{ route('database.report.print', ['report' => $actions['selectedIqroReportId']]) }}" target="_blank" rel="noopener">Cetak Rapor Lengkap</a>
+                </div>
+            @endif
+        </div>
+    </section>
+@endif
+
 @if ($section === 'perkembangan' && in_array($role, ['teacher', 'admin', 'principal'], true))
     <section class="database-action-panel">
         <div class="database-section-heading"><div><h2>Kelola perkembangan siswa</h2><p>Masukkan data grafik perkembangan aspek anak (langsung tampil real-time di dashboard orang tua) atau unggah foto portofolio.</p></div></div>
@@ -1472,20 +1567,66 @@
         @foreach ($actions['detailedReports'] as $detailReport)
             <details class="database-student-editor" data-rapor-item data-siswa-id="{{ $detailReport->id_siswa }}" @if ($preselectedRaporStudentId !== '' && $preselectedRaporStudentId === (string) $detailReport->id_siswa) open @endif>
                 <summary>{{ $detailReport->nama_lengkap }}{{ !empty($detailReport->no_induk) ? ' · No. '.$detailReport->no_induk : '' }} · {{ $detailReport->nama_kelas }} ({{ $detailReport->semester }} {{ $detailReport->tahun_ajaran }}) <small>{{ $detailReport->status }}</small></summary>
-                <div class="database-registration-details">
-                    <dl>
-                        <div><dt>No. siswa</dt><dd>{{ !empty($detailReport->no_induk) ? $detailReport->no_induk : '—' }}</dd></div>
-                        <div><dt>Tanggal rapor</dt><dd>{{ $detailReport->tanggal_rapor ?: '—' }}</dd></div>
-                        <div><dt>Pertumbuhan fisik</dt><dd>Tinggi: {{ $detailReport->tinggi_badan ? $detailReport->tinggi_badan.' cm' : '—' }} · Berat: {{ $detailReport->berat_badan ? $detailReport->berat_badan.' kg' : '—' }}</dd></div>
-                        <div><dt>Ketidakhadiran</dt><dd>Sakit: {{ $detailReport->sakit ?? 0 }} · Izin: {{ $detailReport->izin ?? 0 }} · Tanpa keterangan: {{ $detailReport->tanpa_keterangan ?? $detailReport->alfa ?? 0 }}</dd></div>
-                        <div><dt>Wali kelas &amp; Guru Iqro'</dt><dd>{{ $detailReport->guru_kelas ?? $detailReport->wali_kelas ?? '—' }}{{ !empty($detailReport->guru_iqro) ? ' / '.$detailReport->guru_iqro : '' }}</dd></div>
-                        <div class="database-registration-address"><dt>1. Nilai Agama dan Budi Pekerti</dt><dd>{{ $detailReport->narasi_agama_budi_pekerti ?: 'Belum diisi' }}</dd></div>
-                        <div class="database-registration-address"><dt>2. Jati Diri</dt><dd>{{ $detailReport->narasi_jati_diri ?: 'Belum diisi' }}</dd></div>
-                        <div class="database-registration-address"><dt>3. Dasar-Dasar Literasi, Matematika, Sains, Teknologi, Rekayasa, dan Seni (STEAM)</dt><dd>{{ $detailReport->narasi_literasi_steam ?: 'Belum diisi' }}</dd></div>
-                        <div class="database-registration-address"><dt>4. Projek Penguatan Profil Pelajar Pancasila (P5)</dt><dd>{{ $detailReport->narasi_p5 ?: 'Belum diisi' }}</dd></div>
-                        <div class="database-registration-address"><dt>Refleksi Orang Tua</dt><dd>{{ $detailReport->refleksi_orang_tua ?: 'Belum diisi oleh orang tua' }}</dd></div>
-                    </dl>
-                    <div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px;">
+                <div class="web-rapor-sheet">
+                    <div class="web-rapor-head">
+                        <div>
+                            <span class="web-rapor-kicker">TK Swasta Najmah Rugayah Darus · NPSN 69797412</span>
+                            <h3>Laporan Capaian Pembelajaran Kurikulum Merdeka</h3>
+                        </div>
+                        <span class="web-rapor-status">{{ $detailReport->status }} · Semester {{ $detailReport->semester }} ({{ $detailReport->tahun_ajaran }})</span>
+                    </div>
+
+                    <div class="web-rapor-meta">
+                        <div><span>Nama Peserta Didik</span><strong>{{ $detailReport->nama_lengkap }}</strong></div>
+                        <div><span>No. Siswa</span><strong>{{ !empty($detailReport->no_induk) ? $detailReport->no_induk : '—' }}</strong></div>
+                        <div><span>Kelas / Kelompok</span><strong>{{ $detailReport->nama_kelas }}{{ !empty($detailReport->kelompok) ? ' ('.$detailReport->kelompok.')' : '' }}</strong></div>
+                        <div><span>Tanggal Rapor</span><strong>{{ $detailReport->tanggal_rapor ?: '—' }}</strong></div>
+                        <div><span>Tinggi / Berat Badan</span><strong>{{ $detailReport->tinggi_badan ? $detailReport->tinggi_badan.' cm' : '—' }} / {{ $detailReport->berat_badan ? $detailReport->berat_badan.' kg' : '—' }}</strong></div>
+                        <div><span>Wali Kelas / Guru Iqro'</span><strong>{{ $detailReport->guru_kelas ?? $detailReport->wali_kelas ?? '—' }}{{ !empty($detailReport->guru_iqro) ? ' · '.$detailReport->guru_iqro : '' }}</strong></div>
+                    </div>
+
+                    <div class="web-rapor-narratives">
+                        <article class="web-rapor-card">
+                            <div class="web-rapor-card-head">1. Nilai Agama dan Budi Pekerti</div>
+                            <div class="web-rapor-card-body">{{ $detailReport->narasi_agama_budi_pekerti ?: 'Belum diisi.' }}</div>
+                        </article>
+                        <article class="web-rapor-card">
+                            <div class="web-rapor-card-head">2. Jati Diri</div>
+                            <div class="web-rapor-card-body">{{ $detailReport->narasi_jati_diri ?: 'Belum diisi.' }}</div>
+                        </article>
+                        <article class="web-rapor-card">
+                            <div class="web-rapor-card-head">3. Dasar-Dasar Literasi, Matematika, Sains, Teknologi, Rekayasa, dan Seni (STEAM)</div>
+                            <div class="web-rapor-card-body">{{ $detailReport->narasi_literasi_steam ?: 'Belum diisi.' }}</div>
+                        </article>
+                        <article class="web-rapor-card">
+                            <div class="web-rapor-card-head">4. Profil Penguat Projek Pelajar Pancasila (P5)</div>
+                            <div class="web-rapor-card-body">{{ $detailReport->narasi_p5 ?: 'Belum diisi.' }}</div>
+                        </article>
+                    </div>
+
+                    <div class="web-rapor-bottom">
+                        <article class="web-rapor-card">
+                            <div class="web-rapor-card-head web-rapor-card-head-soft">Refleksi Orang Tua</div>
+                            <div class="web-rapor-card-body">{{ $detailReport->refleksi_orang_tua ?: 'Belum diisi oleh orang tua.' }}</div>
+                        </article>
+                        <div class="web-rapor-attendance-wrap">
+                            <table class="web-rapor-attendance">
+                                <thead>
+                                    <tr><th colspan="2">KEHADIRAN</th></tr>
+                                </thead>
+                                <tbody>
+                                    <tr><td>Sakit</td><td><strong>{{ $detailReport->sakit ?? 0 }}</strong> hari</td></tr>
+                                    <tr><td>Izin</td><td><strong>{{ $detailReport->izin ?? 0 }}</strong> hari</td></tr>
+                                    <tr><td>Tanpa Keterangan</td><td><strong>{{ $detailReport->tanpa_keterangan ?? $detailReport->alfa ?? 0 }}</strong> hari</td></tr>
+                                </tbody>
+                            </table>
+                            @if (!empty($detailReport->kepala_sekolah))
+                                <div class="web-rapor-sign-note">Kepala Sekolah: <strong>{{ $detailReport->kepala_sekolah }}</strong></div>
+                            @endif
+                        </div>
+                    </div>
+
+                    <div class="web-rapor-actions">
                         <a class="database-button" href="{{ route('database.report.print', ['report' => $detailReport->id_rapor]) }}" target="_blank" rel="noopener">Cetak / PDF Rapor Lengkap</a>
                         <a class="database-button database-button-secondary" href="{{ route('database.report.print', ['report' => $detailReport->id_rapor, 'bagian' => 'iqro']) }}" target="_blank" rel="noopener">Cetak Rapor Iqro'</a>
                     </div>
@@ -1539,30 +1680,76 @@
         @endif
         @forelse ($actions['parentReports'] ?? [] as $report)
             <div class="database-student-editor" data-rapor-item data-siswa-id="{{ $report->id_siswa }}">
-                <div class="database-registration-details">
-                    <strong>{{ $report->nama_lengkap }}{{ !empty($report->no_induk) ? ' · No. '.$report->no_induk : '' }} · {{ $report->nama_kelas ?? '' }} · Semester {{ $report->semester }} ({{ $report->tahun_ajaran ?? '' }}) · {{ $report->status }}</strong>
-                    <dl>
-                        <div><dt>No. siswa</dt><dd>{{ !empty($report->no_induk) ? $report->no_induk : '—' }}</dd></div>
-                        <div><dt>Tanggal rapor</dt><dd>{{ $report->tanggal_rapor ?: '—' }}</dd></div>
-                        <div><dt>Tinggi &amp; berat badan</dt><dd>{{ $report->tinggi_badan ? $report->tinggi_badan.' cm' : '—' }} / {{ $report->berat_badan ? $report->berat_badan.' kg' : '—' }}</dd></div>
-                        <div><dt>Rekap kehadiran</dt><dd>Sakit: {{ $report->sakit ?? 0 }} hari · Izin: {{ $report->izin ?? 0 }} hari · Tanpa keterangan: {{ $report->tanpa_keterangan ?? $report->alfa ?? 0 }} hari</dd></div>
-                        <div><dt>Wali kelas &amp; Kepala sekolah</dt><dd>{{ $report->guru_kelas ?? $report->wali_kelas ?? '—' }}{{ !empty($report->kepala_sekolah) ? ' · Kepsek: '.$report->kepala_sekolah : '' }}</dd></div>
-                        <div class="database-registration-address"><dt>Nilai Agama dan Budi Pekerti</dt><dd>{{ $report->narasi_agama_budi_pekerti ?: '—' }}</dd></div>
-                        <div class="database-registration-address"><dt>Jati Diri</dt><dd>{{ $report->narasi_jati_diri ?: '—' }}</dd></div>
-                        <div class="database-registration-address"><dt>Dasar Literasi &amp; STEAM</dt><dd>{{ $report->narasi_literasi_steam ?: '—' }}</dd></div>
-                        <div class="database-registration-address"><dt>Projek Penguatan Profil Pelajar Pancasila (P5)</dt><dd>{{ $report->narasi_p5 ?: '—' }}</dd></div>
-                    </dl>
-                    <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px;">
+                <div class="web-rapor-sheet">
+                    <div class="web-rapor-head">
+                        <div>
+                            <span class="web-rapor-kicker">TK Swasta Najmah Rugayah Darus · NPSN 69797412</span>
+                            <h3>Laporan Capaian Pembelajaran Kurikulum Merdeka</h3>
+                        </div>
+                        <span class="web-rapor-status">{{ $report->status }} · Semester {{ $report->semester }} ({{ $report->tahun_ajaran ?? '' }})</span>
+                    </div>
+
+                    <div class="web-rapor-meta">
+                        <div><span>Nama Peserta Didik</span><strong>{{ $report->nama_lengkap }}</strong></div>
+                        <div><span>No. Siswa</span><strong>{{ !empty($report->no_induk) ? $report->no_induk : '—' }}</strong></div>
+                        <div><span>Kelas / Kelompok</span><strong>{{ $report->nama_kelas ?? '—' }}{{ !empty($report->kelompok) ? ' ('.$report->kelompok.')' : '' }}</strong></div>
+                        <div><span>Tanggal Rapor</span><strong>{{ $report->tanggal_rapor ?: '—' }}</strong></div>
+                        <div><span>Tinggi / Berat Badan</span><strong>{{ $report->tinggi_badan ? $report->tinggi_badan.' cm' : '—' }} / {{ $report->berat_badan ? $report->berat_badan.' kg' : '—' }}</strong></div>
+                        <div><span>Wali Kelas / Kepala Sekolah</span><strong>{{ $report->guru_kelas ?? $report->wali_kelas ?? '—' }}{{ !empty($report->kepala_sekolah) ? ' · '.$report->kepala_sekolah : '' }}</strong></div>
+                    </div>
+
+                    <div class="web-rapor-narratives">
+                        <article class="web-rapor-card">
+                            <div class="web-rapor-card-head">1. Nilai Agama dan Budi Pekerti</div>
+                            <div class="web-rapor-card-body">{{ $report->narasi_agama_budi_pekerti ?: '—' }}</div>
+                        </article>
+                        <article class="web-rapor-card">
+                            <div class="web-rapor-card-head">2. Jati Diri</div>
+                            <div class="web-rapor-card-body">{{ $report->narasi_jati_diri ?: '—' }}</div>
+                        </article>
+                        <article class="web-rapor-card">
+                            <div class="web-rapor-card-head">3. Dasar-Dasar Literasi, Matematika, Sains, Teknologi, Rekayasa, dan Seni (STEAM)</div>
+                            <div class="web-rapor-card-body">{{ $report->narasi_literasi_steam ?: '—' }}</div>
+                        </article>
+                        <article class="web-rapor-card">
+                            <div class="web-rapor-card-head">4. Profil Penguat Projek Pelajar Pancasila (P5)</div>
+                            <div class="web-rapor-card-body">{{ $report->narasi_p5 ?: '—' }}</div>
+                        </article>
+                    </div>
+
+                    <div class="web-rapor-bottom">
+                        <form method="POST" action="{{ route('database.report.reflection', ['report' => $report->id_rapor]) }}" class="web-rapor-card web-rapor-reflection-form">
+                            @csrf @method('PATCH')
+                            <div class="web-rapor-card-head web-rapor-card-head-soft">Refleksi Orang Tua untuk {{ $report->nama_lengkap }} ({{ $report->semester }})</div>
+                            <div class="web-rapor-card-body">
+                                <textarea name="refleksi_orang_tua" rows="3" maxlength="5000" placeholder="Tuliskan catatan atau refleksi orang tua terhadap perkembangan anak...">{{ $report->refleksi_orang_tua }}</textarea>
+                                <div style="display: flex; justify-content: flex-end; margin-top: 8px;">
+                                    <button class="database-button" type="submit">Simpan refleksi</button>
+                                </div>
+                            </div>
+                        </form>
+                        <div class="web-rapor-attendance-wrap">
+                            <table class="web-rapor-attendance">
+                                <thead>
+                                    <tr><th colspan="2">KEHADIRAN</th></tr>
+                                </thead>
+                                <tbody>
+                                    <tr><td>Sakit</td><td><strong>{{ $report->sakit ?? 0 }}</strong> hari</td></tr>
+                                    <tr><td>Izin</td><td><strong>{{ $report->izin ?? 0 }}</strong> hari</td></tr>
+                                    <tr><td>Tanpa Keterangan</td><td><strong>{{ $report->tanpa_keterangan ?? $report->alfa ?? 0 }}</strong> hari</td></tr>
+                                </tbody>
+                            </table>
+                            @if (!empty($report->guru_iqro))
+                                <div class="web-rapor-sign-note">Guru Iqro': <strong>{{ $report->guru_iqro }}</strong></div>
+                            @endif
+                        </div>
+                    </div>
+
+                    <div class="web-rapor-actions">
                         <a class="database-button" href="{{ route('database.report.print', ['report' => $report->id_rapor]) }}" target="_blank" rel="noopener">Cetak / PDF Rapor Lengkap</a>
                         <a class="database-button database-button-secondary" href="{{ route('database.report.print', ['report' => $report->id_rapor, 'bagian' => 'iqro']) }}" target="_blank" rel="noopener">Cetak Rapor Iqro'</a>
                     </div>
                 </div>
-                <form method="POST" action="{{ route('database.report.reflection', ['report' => $report->id_rapor]) }}" class="database-action-form">
-                    @csrf @method('PATCH')
-                    <strong>Refleksi orang tua untuk {{ $report->nama_lengkap }} ({{ $report->semester }})</strong>
-                    <textarea name="refleksi_orang_tua" rows="3" maxlength="5000" placeholder="Refleksi orang tua">{{ $report->refleksi_orang_tua }}</textarea>
-                    <button class="database-button" type="submit">Simpan refleksi</button>
-                </form>
             </div>
         @empty
             <p class="database-empty-note">Rapor anak belum tersedia.</p>

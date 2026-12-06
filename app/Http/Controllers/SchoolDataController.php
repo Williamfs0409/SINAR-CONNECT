@@ -1448,17 +1448,93 @@ class SchoolDataController extends Controller
             }
         }
 
-        if ($section === 'nilai' && in_array($role, ['teacher', 'admin', 'principal'], true) && Schema::hasTable('indikator_iqro')) {
-            $indicatorsQuery = DB::table('indikator_iqro')->orderBy('kelompok')->orderBy('urutan');
-            if ($role === 'teacher') {
-                $teacherGroups = $data['classes']->pluck('kelompok')->unique()->values()->all();
-                if ($teacherGroups !== []) {
-                    $indicatorsQuery->whereIn('kelompok', $teacherGroups);
+        if ($section === 'nilai' && Schema::hasTable('indikator_iqro')) {
+            if (in_array($role, ['teacher', 'admin', 'principal'], true)) {
+                $indicatorsQuery = DB::table('indikator_iqro')->orderBy('kelompok')->orderBy('urutan');
+                if ($role === 'teacher') {
+                    $teacherGroups = $data['classes']->pluck('kelompok')->unique()->values()->all();
+                    if ($teacherGroups !== []) {
+                        $indicatorsQuery->whereIn('kelompok', $teacherGroups);
+                    }
+                }
+                $data['indicators'] = $indicatorsQuery->get([
+                    'id_indikator', 'kelompok', 'kategori', 'nama', 'urutan',
+                ]);
+            }
+
+            if (Schema::hasTable('nilai_iqro') && Schema::hasTable('rombel_siswa') && Schema::hasTable('siswa') && Schema::hasTable('kelas')) {
+                $hasNoInduk = Schema::hasColumn('siswa', 'no_induk');
+                $hasSchoolYear = Schema::hasTable('tahun_ajaran');
+                $matrixRosterCols = [
+                    'r.id_rombel',
+                    'r.id_siswa',
+                    's.nama_lengkap',
+                    'k.nama_kelas',
+                    'k.kelompok',
+                ];
+                if ($hasNoInduk) {
+                    $matrixRosterCols[] = 's.no_induk';
+                }
+                if ($hasSchoolYear) {
+                    $matrixRosterCols[] = 'ta.nama as tahun_ajaran';
+                }
+
+                $matrixRosterQuery = DB::table('rombel_siswa as r')
+                    ->join('siswa as s', 's.id_siswa', '=', 'r.id_siswa')
+                    ->join('kelas as k', 'k.id_kelas', '=', 'r.id_kelas')
+                    ->when($hasSchoolYear, fn (Builder $q) => $q->join('tahun_ajaran as ta', 'ta.id_tahun_ajaran', '=', 'k.id_tahun_ajaran')->where('ta.is_aktif', true))
+                    ->where('r.status', 'Aktif');
+
+                if ($role === 'parent') {
+                    $matrixRosterQuery->whereIn('r.id_siswa', $scope['studentIds']);
+                } elseif ($role === 'teacher') {
+                    $matrixRosterQuery->whereIn('r.id_rombel', $scope['rosterIds']);
+                }
+
+                $iqroMatrixRosters = $matrixRosterQuery
+                    ->orderBy('s.nama_lengkap')
+                    ->get($matrixRosterCols);
+
+                $data['iqroMatrixRosters'] = $iqroMatrixRosters;
+                $requestedRombelId = (int) request()->query('rombel_id', 0);
+                $selectedRoster = $iqroMatrixRosters->firstWhere('id_rombel', $requestedRombelId)
+                    ?? $iqroMatrixRosters->first();
+
+                if ($selectedRoster !== null) {
+                    $data['selectedIqroRoster'] = $selectedRoster;
+                    $groupIndicators = DB::table('indikator_iqro')
+                        ->where('kelompok', $selectedRoster->kelompok)
+                        ->orderBy('urutan')
+                        ->orderBy('id_indikator')
+                        ->get(['id_indikator', 'kategori', 'nama', 'urutan']);
+
+                    $scores = DB::table('nilai_iqro')
+                        ->where('id_rombel', $selectedRoster->id_rombel)
+                        ->get(['id_indikator', 'semester', 'skala']);
+
+                    $scoreMap = [];
+                    foreach ($scores as $score) {
+                        $scoreMap[$score->id_indikator][$score->semester] = $score->skala;
+                    }
+
+                    $data['iqroMatrixGroups'] = $groupIndicators
+                        ->map(fn ($ind): object => (object) [
+                            'id_indikator' => $ind->id_indikator,
+                            'kategori' => $ind->kategori,
+                            'nama' => $ind->nama,
+                            'semester_1' => $scoreMap[$ind->id_indikator]['Ganjil'] ?? null,
+                            'semester_2' => $scoreMap[$ind->id_indikator]['Genap'] ?? null,
+                        ])
+                        ->groupBy('kategori');
+
+                    $data['selectedIqroReportId'] = Schema::hasTable('rapor')
+                        ? DB::table('rapor')
+                            ->where('id_rombel', $selectedRoster->id_rombel)
+                            ->orderByDesc('tanggal_rapor')
+                            ->value('id_rapor')
+                        : null;
                 }
             }
-            $data['indicators'] = $indicatorsQuery->get([
-                'id_indikator', 'kelompok', 'kategori', 'nama', 'urutan',
-            ]);
         }
 
         if ($section === 'rapor') {
@@ -1912,17 +1988,53 @@ class SchoolDataController extends Controller
 
     private function moduleDefinition(string $section, string $role): array
     {
-        if ($section === 'siswa' && $role === 'teacher') {
+        if ($section === 'siswa') {
+            $hasNoInduk = Schema::hasTable('siswa') && Schema::hasColumn('siswa', 'no_induk');
+            $hasNickname = Schema::hasTable('siswa') && Schema::hasColumn('siswa', 'nama_panggilan');
+            $hasBirthDate = Schema::hasTable('siswa') && Schema::hasColumn('siswa', 'tanggal_lahir');
+            $hasFamilyView = Schema::hasTable('v_keluarga_lengkap');
+
+            if ($role === 'teacher') {
+                return [
+                    'title' => 'Data Siswa',
+                    'description' => 'Data siswa dan kelas yang Anda ampu tanpa informasi identitas sensitif.',
+                    'view' => 'v_siswa_guru',
+                    'columns' => array_filter([
+                        'no_induk' => $hasNoInduk ? 'No. siswa' : null,
+                        'nama_lengkap' => 'Nama siswa',
+                        'nama_panggilan' => $hasNickname ? 'Panggilan' : null,
+                        'jenis_kelamin' => 'JK',
+                        'nama_kelas' => 'Kelas',
+                        'kelompok' => 'Kelompok',
+                        'tahun_ajaran' => 'Tahun ajaran',
+                    ]),
+                    'key' => 'id_siswa',
+                    'scope' => 'student',
+                    'order' => 'nama_lengkap',
+                ];
+            }
+
+            $showFamilyContacts = $hasFamilyView && in_array($role, ['admin', 'parent'], true);
+
             return [
                 'title' => 'Data Siswa',
-                'description' => 'Data siswa dan kelas yang Anda ampu tanpa informasi identitas sensitif.',
-                'view' => 'v_siswa_guru',
-                'columns' => [
+                'description' => $role === 'principal'
+                    ? 'Ringkasan data siswa lengkap dengan identitas sensitif (NIK/NISN) disamarkan.'
+                    : 'Daftar induk siswa aktif beserta kelas, orang tua, kontak, dan identitas terlindungi.',
+                'view' => 'v_siswa_terlindungi',
+                'columns' => array_filter([
+                    'no_induk' => $hasNoInduk ? 'No. siswa' : null,
                     'nama_lengkap' => 'Nama siswa',
+                    'jenis_kelamin' => 'JK',
+                    'tanggal_lahir' => $hasBirthDate ? 'Tgl. lahir' : null,
                     'nama_kelas' => 'Kelas',
                     'kelompok' => 'Kelompok',
                     'tahun_ajaran' => 'Tahun ajaran',
-                ],
+                    'nama_orang_tua' => $showFamilyContacts ? 'Orang tua' : null,
+                    'no_hp_utama' => $showFamilyContacts ? 'No. HP' : null,
+                    'nik_samar' => 'NIK',
+                    'nisn_samar' => 'NISN',
+                ]),
                 'key' => 'id_siswa',
                 'scope' => 'student',
                 'order' => 'nama_lengkap',
@@ -1998,7 +2110,7 @@ class SchoolDataController extends Controller
         $query = match ($section) {
             'siswa' => $role === 'teacher'
                 ? $this->teacherStudentsQuery($scope)
-                : $this->viewQuery($module, $scope, $role),
+                : $this->studentsQuery($scope, $role),
             'guru' => $this->teacherQuery(),
             'kelas' => $this->classQuery($scope, $role),
             'keluarga' => $this->familyQuery(),
@@ -2035,8 +2147,7 @@ class SchoolDataController extends Controller
             default => $this->viewQuery($module, $scope, $role),
         };
 
-        if (! in_array($section, ['guru', 'kelas', 'pembelajaran', 'nilai', 'perkembangan', 'rapor', 'kegiatan', 'pembayaran', 'rekap-pembayaran', 'pengguna', 'tabungan', 'tarif', 'audit'], true)
-            && ! ($section === 'siswa' && $role === 'teacher')) {
+        if (! in_array($section, ['siswa', 'guru', 'kelas', 'pembelajaran', 'nilai', 'perkembangan', 'rapor', 'kegiatan', 'pembayaran', 'rekap-pembayaran', 'pengguna', 'tabungan', 'tarif', 'audit'], true)) {
             $direction = $module['direction'] ?? 'asc';
             $query->orderBy($module['order'] ?? array_key_first($module['columns']), $direction);
         }
@@ -2182,8 +2293,69 @@ class SchoolDataController extends Controller
             ->orderBy('vg.nama_lengkap');
     }
 
+    private function studentsQuery(array $scope, string $role): Builder
+    {
+        $hasNoInduk = Schema::hasTable('siswa') && Schema::hasColumn('siswa', 'no_induk');
+        $hasBirthDate = Schema::hasTable('siswa') && Schema::hasColumn('siswa', 'tanggal_lahir');
+        $showFamilyContacts = Schema::hasTable('v_keluarga_lengkap') && in_array($role, ['admin', 'parent'], true);
+
+        $select = [
+            'v.id_siswa',
+            'v.nama_lengkap',
+            'v.jenis_kelamin',
+            'v.nama_kelas',
+            'v.kelompok',
+            'v.tahun_ajaran',
+            'v.nik_samar',
+            'v.nisn_samar',
+        ];
+        if ($hasNoInduk) {
+            $select[] = 's.no_induk';
+        }
+        if ($hasBirthDate) {
+            $select[] = 's.tanggal_lahir';
+        }
+        if ($showFamilyContacts) {
+            $parentExpr = DB::connection()->getDriverName() === 'sqlite'
+                ? "COALESCE(vf.nama_ayah, vf.nama_ibu, '')"
+                : "NULLIF(CONCAT_WS(' / ', NULLIF(vf.nama_ayah, ''), NULLIF(vf.nama_ibu, '')), '')";
+            $select[] = DB::raw($parentExpr.' as nama_orang_tua');
+            $select[] = 'vf.no_hp_utama';
+        }
+
+        $query = DB::table('v_siswa_terlindungi as v')
+            ->leftJoin('siswa as s', 's.id_siswa', '=', 'v.id_siswa');
+
+        if ($showFamilyContacts) {
+            $query->leftJoin('v_keluarga_lengkap as vf', 'vf.id_keluarga', '=', 's.id_keluarga');
+        }
+
+        if ($role === 'parent') {
+            $query->whereIn('v.id_siswa', $scope['studentIds']);
+        }
+
+        return $query
+            ->select($select)
+            ->orderBy('v.nama_lengkap');
+    }
+
     private function teacherStudentsQuery(array $scope): Builder
     {
+        $select = [
+            's.id_siswa',
+            's.nama_lengkap',
+            's.jenis_kelamin',
+            'k.nama_kelas',
+            'k.kelompok',
+            'ta.nama as tahun_ajaran',
+        ];
+        if (Schema::hasColumn('siswa', 'no_induk')) {
+            $select[] = 's.no_induk';
+        }
+        if (Schema::hasColumn('siswa', 'nama_panggilan')) {
+            $select[] = 's.nama_panggilan';
+        }
+
         return DB::table('rombel_siswa as r')
             ->join('siswa as s', 's.id_siswa', '=', 'r.id_siswa')
             ->join('kelas as k', 'k.id_kelas', '=', 'r.id_kelas')
@@ -2191,13 +2363,7 @@ class SchoolDataController extends Controller
             ->whereIn('r.id_kelas', $scope['classIds'])
             ->where('r.status', 'Aktif')
             ->where('ta.is_aktif', true)
-            ->select([
-                's.id_siswa',
-                's.nama_lengkap',
-                'k.nama_kelas',
-                'k.kelompok',
-                'ta.nama as tahun_ajaran',
-            ])
+            ->select($select)
             ->distinct()
             ->orderBy('s.nama_lengkap')
             ->orderBy('k.nama_kelas');
