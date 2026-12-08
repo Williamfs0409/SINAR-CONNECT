@@ -33,12 +33,12 @@
             <p class="login-error-alert" id="password-error" role="alert">{{ $message }}</p>
         @enderror
 
-        <form class="login-form welcome-form" id="login-form" method="POST" action="{{ route('login.authenticate') }}" autocomplete="off">
+        <form class="login-form welcome-form" id="login-form" method="POST" action="{{ route('login.authenticate') }}">
             @csrf
             <label for="email">Email <span class="required-marker" aria-hidden="true">*</span></label>
             <div class="input-wrap">
                 <span aria-hidden="true">✉</span>
-                <input id="email" name="email" type="email" placeholder="Masukkan email" autocomplete="off" value="{{ old('email') }}" @if (! old('email')) readonly data-prevent-autofill @endif @error('email') aria-invalid="true" aria-describedby="email-error" @enderror required>
+                <input id="email" name="email" type="email" placeholder="Masukkan email" autocomplete="username" value="{{ old('email') }}" @error('email') aria-invalid="true" aria-describedby="email-error" @enderror required>
             </div>
 
             <label for="password">Kata Sandi <span class="required-marker" aria-hidden="true">*</span></label>
@@ -47,7 +47,7 @@
                     <rect x="5" y="10" width="14" height="11" rx="2" stroke="currentColor" stroke-width="2"/>
                     <path d="M8 10V7a4 4 0 1 1 8 0v3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
                 </svg>
-                <input id="password" name="password" type="password" placeholder="Masukkan kata sandi" autocomplete="new-password" readonly data-prevent-autofill @error('password') aria-invalid="true" aria-describedby="password-error" @enderror required>
+                <input id="password" name="password" type="password" placeholder="Masukkan kata sandi" autocomplete="current-password" @error('password') aria-invalid="true" aria-describedby="password-error" @enderror required>
                 <button type="button" class="password-toggle" aria-label="Tampilkan kata sandi" aria-pressed="false">
                     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
                         <path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>

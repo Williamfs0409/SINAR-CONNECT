@@ -887,19 +887,6 @@ document.querySelectorAll('[data-student-bill-form]').forEach((form) => {
     syncBillFields(nominalInput ? nominalInput.value === '' : false);
 });
 
-document.querySelectorAll('[data-prevent-autofill]').forEach((input) => {
-    const unlock = () => {
-        if (input.hasAttribute('readonly')) {
-            input.removeAttribute('readonly');
-        }
-    };
-
-    input.addEventListener('pointerdown', unlock, { once: true });
-    input.addEventListener('touchstart', unlock, { once: true });
-    input.addEventListener('focus', unlock, { once: true });
-    input.addEventListener('keydown', unlock, { once: true });
-});
-
 document.querySelectorAll('.password-toggle').forEach((passwordToggle) => {
     const passwordInput = document.getElementById(passwordToggle.getAttribute('aria-controls'))
         ?? passwordToggle.closest('.input-wrap, .registration-password-wrap')?.querySelector('input');
@@ -2143,7 +2130,7 @@ document.querySelectorAll('[data-payment-mode-root]').forEach((root) => {
 
     const showInlineError = (field, message) => {
         field.classList.add('is-field-invalid');
-        const container = field.closest('.password-field, .registration-password-wrap, .searchable-select-wrap') || field;
+        const container = field.closest('.input-wrap, .password-field, .registration-password-wrap, .searchable-select-wrap') || field;
         let errorEl = container.nextElementSibling;
         if (!errorEl || !errorEl.classList.contains('field-validation-error')) {
             errorEl = document.createElement('small');
@@ -2156,7 +2143,7 @@ document.querySelectorAll('[data-payment-mode-root]').forEach((root) => {
 
     const clearInlineError = (field) => {
         field.classList.remove('is-field-invalid');
-        const container = field.closest('.password-field, .registration-password-wrap, .searchable-select-wrap') || field;
+        const container = field.closest('.input-wrap, .password-field, .registration-password-wrap, .searchable-select-wrap') || field;
         const nextEl = container.nextElementSibling;
         if (nextEl && nextEl.classList.contains('field-validation-error')) {
             nextEl.remove();
