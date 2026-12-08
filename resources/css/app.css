@@ -455,6 +455,13 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .welcome-form .input-wrap { min-height: 47px; margin-bottom: 16px; border-color: #e0e7f0; border-radius: 7px; background: #edf3fd; }
 .welcome-form .input-wrap:focus-within { border-color: #71ac8a; box-shadow: 0 0 0 3px rgba(45,146,91,.12); }
 .welcome-form .input-wrap input { height: 45px; color: #263b51; font-size: 14px; }
+.welcome-form .input-wrap input:-webkit-autofill,
+.welcome-form .input-wrap input:-webkit-autofill:hover,
+.welcome-form .input-wrap input:-webkit-autofill:focus {
+    -webkit-box-shadow: 0 0 0 1000px #edf3fd inset;
+    -webkit-text-fill-color: #263b51;
+    transition: background-color 5000s ease-in-out 0s;
+}
 .welcome-form .input-wrap input::placeholder { color: #99a5b3; }
 .welcome-form .input-wrap > span { font-size: 14px; }
 .welcome-form .password-toggle svg { width: 18px; height: 18px; }

@@ -2830,21 +2830,43 @@ class SchoolFeatureController extends Controller
         $this->userFor(['admin']);
         $data = $request->validate([
             'id_rombel' => ['required', 'integer', Rule::exists('rombel_siswa', 'id_rombel')->where('status', 'Aktif')],
-            'id_jenis_biaya' => ['required', 'integer'],
-            'periode' => ['required', 'date_format:Y-m'],
+            'id_jenis_biaya' => ['required', 'integer', Rule::exists('jenis_biaya', 'id_jenis_biaya')],
+            'periode' => ['nullable', 'date_format:Y-m'],
+            'id_kegiatan' => ['nullable', 'integer'],
             'jatuh_tempo' => ['required', 'date'],
         ]);
 
         $schoolYear = DB::table('tahun_ajaran')->where('is_aktif', true)->first();
         abort_unless($schoolYear !== null, 503, 'Tahun ajaran aktif belum tersedia.');
-        $period = $data['periode'].'-01';
-        if ($data['jatuh_tempo'] < $period) {
+
+        $feeType = DB::table('jenis_biaya')
+            ->where('id_jenis_biaya', $data['id_jenis_biaya'])
+            ->first(['id_jenis_biaya', 'nama', 'kategori']);
+        if (! $feeType) {
             throw ValidationException::withMessages([
-                'jatuh_tempo' => 'Tanggal jatuh tempo tidak boleh sebelum periode tagihan.',
+                'id_jenis_biaya' => 'Jenis biaya tidak ditemukan.',
             ]);
         }
 
-        DB::transaction(function () use ($data, $period, $schoolYear): void {
+        $category = (string) ($feeType->kategori ?? 'Bulanan');
+        $period = null;
+        if ($category === 'Bulanan') {
+            if (empty($data['periode'])) {
+                throw ValidationException::withMessages([
+                    'periode' => 'Periode wajib diisi untuk tagihan bulanan.',
+                ]);
+            }
+            $period = $data['periode'].'-01';
+            if ($data['jatuh_tempo'] < $period) {
+                throw ValidationException::withMessages([
+                    'jatuh_tempo' => 'Tanggal jatuh tempo tidak boleh sebelum periode tagihan.',
+                ]);
+            }
+        }
+
+        $hasActivityColumn = Schema::hasColumn('tagihan', 'id_kegiatan');
+
+        DB::transaction(function () use ($data, $period, $schoolYear, $feeType, $category, $hasActivityColumn): void {
             $rosterColumns = ['r.id_rombel', 'k.kelompok'];
             if (Schema::hasColumn('rombel_siswa', 'id_diskon')) {
                 $rosterColumns[] = 'r.id_diskon';
@@ -2863,48 +2885,98 @@ class SchoolFeatureController extends Controller
                 ]);
             }
 
-            $tariff = DB::table('tarif as tf')
-                ->join('jenis_biaya as jb', 'jb.id_jenis_biaya', '=', 'tf.id_jenis_biaya')
-                ->where('tf.id_tahun_ajaran', $schoolYear->id_tahun_ajaran)
-                ->where('tf.id_jenis_biaya', $data['id_jenis_biaya'])
-                ->where('tf.kelompok', $roster->kelompok)
-                ->where('jb.kategori', 'Bulanan')
-                ->first(['tf.id_jenis_biaya', 'tf.nominal', 'jb.nama']);
+            $nominal = 0.0;
+            $discount = 0.0;
+            $activityId = null;
 
-            if (! $tariff) {
-                throw ValidationException::withMessages([
-                    'id_jenis_biaya' => 'Tarif bulanan tidak sesuai dengan kelompok siswa dan tahun ajaran aktif.',
-                ]);
+            if ($category === 'Kegiatan') {
+                if (empty($data['id_kegiatan'])) {
+                    throw ValidationException::withMessages([
+                        'id_kegiatan' => 'Pilih kegiatan Field Trip terlebih dahulu.',
+                    ]);
+                }
+                $activity = DB::table('kegiatan')
+                    ->where('id_kegiatan', $data['id_kegiatan'])
+                    ->first(['id_kegiatan', 'nama_kegiatan', 'biaya']);
+                if (! $activity || $activity->biaya === null || (float) $activity->biaya <= 0) {
+                    throw ValidationException::withMessages([
+                        'id_kegiatan' => 'Kegiatan belum memiliki biaya yang valid.',
+                    ]);
+                }
+
+                $exists = DB::table('tagihan')
+                    ->where('id_rombel', $roster->id_rombel)
+                    ->where('id_jenis_biaya', $feeType->id_jenis_biaya)
+                    ->where('id_kegiatan', $activity->id_kegiatan)
+                    ->exists();
+                if ($exists) {
+                    throw ValidationException::withMessages([
+                        'id_kegiatan' => 'Tagihan kegiatan tersebut untuk siswa ini sudah ada.',
+                    ]);
+                }
+
+                $nominal = (float) $activity->biaya;
+                $activityId = (int) $activity->id_kegiatan;
+            } else {
+                $tariff = DB::table('tarif as tf')
+                    ->where('tf.id_tahun_ajaran', $schoolYear->id_tahun_ajaran)
+                    ->where('tf.id_jenis_biaya', $feeType->id_jenis_biaya)
+                    ->where('tf.kelompok', $roster->kelompok)
+                    ->first(['tf.id_jenis_biaya', 'tf.nominal']);
+
+                if (! $tariff) {
+                    throw ValidationException::withMessages([
+                        'id_jenis_biaya' => 'Tarif tidak sesuai dengan kelompok siswa ('.$roster->kelompok.') pada tahun ajaran aktif.',
+                    ]);
+                }
+
+                $duplicateQuery = DB::table('tagihan')
+                    ->where('id_rombel', $roster->id_rombel)
+                    ->where('id_jenis_biaya', $feeType->id_jenis_biaya);
+
+                if ($category === 'Bulanan') {
+                    $duplicateQuery->whereDate('periode', $period);
+                } else {
+                    $duplicateQuery->whereNull('periode');
+                    if ($hasActivityColumn) {
+                        $duplicateQuery->whereNull('id_kegiatan');
+                    }
+                }
+
+                if ($duplicateQuery->exists()) {
+                    throw ValidationException::withMessages([
+                        $category === 'Bulanan' ? 'periode' : 'id_jenis_biaya' => $category === 'Bulanan'
+                            ? 'Tagihan untuk siswa, jenis biaya, dan periode tersebut sudah ada.'
+                            : 'Tagihan '.$feeType->nama.' untuk siswa tersebut sudah ada.',
+                    ]);
+                }
+
+                $nominal = (float) $tariff->nominal;
+                if ($category === 'Bulanan') {
+                    $discount = $this->calculateRosterDiscount(
+                        $roster->id_diskon ?? null,
+                        $nominal
+                    );
+                }
             }
 
-            $exists = DB::table('tagihan')
-                ->where('id_rombel', $roster->id_rombel)
-                ->where('id_jenis_biaya', $tariff->id_jenis_biaya)
-                ->whereDate('periode', $period)
-                ->exists();
-            if ($exists) {
-                throw ValidationException::withMessages([
-                    'periode' => 'Tagihan untuk siswa, jenis biaya, dan periode tersebut sudah ada.',
-                ]);
-            }
-
-            $discount = $this->calculateRosterDiscount(
-                $roster->id_diskon ?? null,
-                (float) $tariff->nominal
-            );
-
-            DB::table('tagihan')->insert([
+            $payload = [
                 'id_rombel' => $roster->id_rombel,
-                'id_jenis_biaya' => $tariff->id_jenis_biaya,
+                'id_jenis_biaya' => $feeType->id_jenis_biaya,
                 'periode' => $period,
-                'nominal' => $tariff->nominal,
+                'nominal' => $nominal,
                 'diskon' => $discount,
                 'jatuh_tempo' => $data['jatuh_tempo'],
                 'created_at' => now(),
-            ]);
+            ];
+            if ($hasActivityColumn) {
+                $payload['id_kegiatan'] = $activityId;
+            }
+
+            DB::table('tagihan')->insert($payload);
         });
 
-        return back()->with('status', 'Tagihan siswa berhasil dibuat sesuai tarif bulanan aktif.');
+        return back()->with('status', 'Tagihan '.$feeType->nama.' untuk siswa berhasil dibuat.');
     }
 
     public function linkParentToFamily(Request $request): RedirectResponse

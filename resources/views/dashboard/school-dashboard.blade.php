@@ -479,7 +479,7 @@
                                 <p>Pembayaran yang dikirim akan muncul setelah tercatat di sistem.</p>
                             @else
                                 <strong>Belum ada data untuk ditampilkan</strong>
-                                <p>Data pada modul ini akan muncul di sini setelah tersedia di database atau sesuai akses akun.</p>
+                                <p>Data pada modul ini akan muncul di sini setelah tersedia di sistem atau sesuai akses akun.</p>
                             @endif
                         </div>
                     @else

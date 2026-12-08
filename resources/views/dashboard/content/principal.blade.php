@@ -55,7 +55,7 @@
     <section id="administrasi" class="role-panel">
         <div class="role-panel-heading"><div><h2>Administrasi &amp; Agenda</h2><p>Informasi untuk pengelolaan sekolah</p></div></div>
         <div class="role-progress-heading"><span>Siswa di kelas definitif</span><strong>51 / 62</strong></div><div class="role-progress"><span style="width:82%"></span></div>
-        <p class="role-inline-message">Masuk melalui akun Kepala Sekolah untuk melihat data lengkap langsung dari database.</p>
+        <p class="role-inline-message">Masuk melalui akun Kepala Sekolah untuk melihat data sekolah secara lengkap.</p>
         <div id="laporan" class="role-agenda-row"><time>26 NOV</time><span><strong>Peringatan Hari Guru</strong><small>PG-TK Najmah Rugayah Darus</small></span></div>
         <div class="role-agenda-row"><time>12 DES</time><span><strong>Outbound Sekolah</strong><small>Kampung Outbound Pancur Batu</small></span></div>
         <a class="role-link" href="#administrasi">Dokumentasi kegiatan sekolah →</a>

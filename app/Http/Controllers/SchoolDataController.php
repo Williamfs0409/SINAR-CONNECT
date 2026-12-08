@@ -1954,14 +1954,39 @@ class SchoolDataController extends Controller
                         'r.id_rombel', 's.nama_lengkap', 'k.nama_kelas', 'k.kelompok',
                     ])
                 : collect();
-            $data['monthlyTariffs'] = $schoolYear
+            $data['billTariffs'] = $schoolYear
                 ? DB::table('tarif as tf')
                     ->join('jenis_biaya as jb', 'jb.id_jenis_biaya', '=', 'tf.id_jenis_biaya')
                     ->where('tf.id_tahun_ajaran', $schoolYear->id_tahun_ajaran)
-                    ->where('jb.kategori', 'Bulanan')
-                    ->orderBy('tf.kelompok')
+                    ->orderByRaw("CASE jb.kategori WHEN 'Bulanan' THEN 0 WHEN 'Pendaftaran' THEN 1 WHEN 'Kegiatan' THEN 2 ELSE 3 END")
                     ->orderBy('jb.nama')
-                    ->get(['tf.id_jenis_biaya', 'tf.kelompok', 'tf.nominal', 'jb.nama'])
+                    ->orderBy('tf.kelompok')
+                    ->get(['tf.id_jenis_biaya', 'tf.kelompok', 'tf.nominal', 'jb.nama', 'jb.kategori'])
+                : collect();
+            $data['monthlyTariffs'] = $data['billTariffs'];
+            $data['fieldTripFeeType'] = DB::table('jenis_biaya')
+                ->where('kategori', 'Kegiatan')
+                ->orderBy('id_jenis_biaya')
+                ->first(['id_jenis_biaya', 'nama', 'kategori']);
+            $data['fieldTrips'] = Schema::hasTable('kegiatan')
+                ? DB::table('kegiatan as k')
+                    ->where('k.jenis', 'Field Trip')
+                    ->orderByDesc('k.id_kegiatan')
+                    ->orderByDesc('k.tanggal')
+                    ->select([
+                        'k.id_kegiatan',
+                        'k.nama_kegiatan',
+                        'k.tanggal',
+                        'k.lokasi',
+                        'k.biaya',
+                    ])
+                    ->selectSub(
+                        DB::table('tagihan as t')
+                            ->whereColumn('t.id_kegiatan', 'k.id_kegiatan')
+                            ->selectRaw('COUNT(*)'),
+                        'tagihan_dibuat'
+                    )
+                    ->get()
                 : collect();
         }
 

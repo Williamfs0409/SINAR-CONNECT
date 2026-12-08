@@ -1900,7 +1900,7 @@
 @if (in_array($section, ['tagihan', 'pembayaran'], true) && in_array($role, ['admin', 'principal', 'parent'], true))
     <section class="database-action-panel">
         @if (in_array($role, ['admin', 'principal'], true) && $section === 'tagihan')
-            <div class="database-section-heading"><div><h2>Buat tagihan SPP bulanan</h2><p>Tagihan dibuat untuk siswa aktif pada tahun ajaran aktif sesuai tarif database dan potongan diskon siswa; tagihan yang sudah ada tidak digandakan.</p></div></div>
+            <div class="database-section-heading"><div><h2>Buat tagihan SPP bulanan</h2><p>Tagihan dibuat untuk siswa aktif pada tahun ajaran aktif sesuai tarif biaya sekolah dan potongan diskon siswa; tagihan yang sudah ada tidak digandakan.</p></div></div>
             <form method="POST" action="{{ route('database.bills.generate') }}" class="database-inline-form">
                 @csrf
                 <label>Periode<input type="month" name="periode" required></label>
@@ -1908,15 +1908,50 @@
                 <button class="database-button" type="submit">Buat tagihan</button>
             </form>
 
-            <div class="database-section-heading database-subsection-heading"><div><h2>Buat tagihan untuk satu siswa</h2><p>Nominal mengikuti tarif bulanan aktif serta diskon siswa yang dipilih.</p></div></div>
+            <div class="database-section-heading database-subsection-heading"><div><h2>Tagihan Field Trip (Kegiatan)</h2><p>Tetapkan biaya per siswa lalu terbitkan tagihan Field Trip secara massal ke siswa peserta kegiatan. <a href="{{ route('dashboard.feature', ['section' => 'kegiatan']) }}">Kelola jadwal kegiatan →</a></p></div></div>
+            @forelse ($actions['fieldTrips'] ?? [] as $activity)
+                <div class="database-action-row">
+                    <div>
+                        <strong>{{ $activity->nama_kegiatan }}</strong>
+                        <small>{{ $activity->tanggal }}{{ $activity->lokasi ? ' · '.$activity->lokasi : '' }} · {{ $activity->tagihan_dibuat }} tagihan diterbitkan</small>
+                    </div>
+                    <div class="database-action-buttons">
+                        @if ((int) $activity->tagihan_dibuat === 0)
+                            <form method="POST" action="{{ route('database.activity.cost.update', ['activity' => $activity->id_kegiatan]) }}" class="database-inline-form">
+                                @csrf
+                                @method('PATCH')
+                                <label>Biaya per siswa (Rp)<input type="number" name="biaya" min="0.01" step="0.01" value="{{ old('biaya', $activity->biaya) }}" required></label>
+                                <button class="database-button database-button-secondary" type="submit">Simpan biaya</button>
+                            </form>
+                        @else
+                            <strong>Biaya: Rp{{ number_format((float) $activity->biaya, 0, ',', '.') }}</strong>
+                        @endif
+                        <form method="POST" action="{{ route('database.activity.bills.generate', ['activity' => $activity->id_kegiatan]) }}">
+                            @csrf
+                            <button class="database-button" type="submit" @disabled($activity->biaya === null || (float) $activity->biaya <= 0)>Terbitkan tagihan</button>
+                        </form>
+                    </div>
+                </div>
+            @empty
+                <p class="database-empty-note">Belum ada kegiatan Field Trip. Tambahkan kegiatan berjenis Field Trip di menu <a href="{{ route('dashboard.feature', ['section' => 'kegiatan']) }}">Dokumentasi Kegiatan</a>.</p>
+            @endforelse
+
+            @php
+                $billTariffs = collect($actions['billTariffs'] ?? $actions['monthlyTariffs'] ?? []);
+                $bulananTariffs = $billTariffs->filter(fn ($t) => ($t->kategori ?? 'Bulanan') === 'Bulanan');
+                $pendaftaranTariffs = $billTariffs->filter(fn ($t) => ($t->kategori ?? '') === 'Pendaftaran');
+                $pricedFieldTrips = collect($actions['fieldTrips'] ?? [])->filter(fn ($a) => $a->biaya !== null && (float) $a->biaya > 0);
+                $fieldTripFeeType = $actions['fieldTripFeeType'] ?? null;
+            @endphp
+            <div class="database-section-heading database-subsection-heading"><div><h2>Buat tagihan untuk satu siswa</h2><p>Mendukung SPP Bulanan, Biaya Pendaftaran (Administrasi, Baju, Buku, Pembangunan, Outbond), serta Uang Field Trip sesuai tarif aktif.</p></div></div>
             @if (! ($actions['activeSchoolYear'] ?? null))
                 <p class="database-empty-note">Tahun ajaran aktif belum tersedia.</p>
             @elseif (($actions['billRosters'] ?? collect())->isEmpty())
                 <p class="database-empty-note">Belum ada siswa aktif di kelas pada tahun ajaran ini.</p>
-            @elseif (($actions['monthlyTariffs'] ?? collect())->isEmpty())
-                <p class="database-empty-note">Tarif bulanan untuk tahun ajaran aktif belum tersedia.</p>
+            @elseif ($billTariffs->isEmpty() && (! $fieldTripFeeType || $pricedFieldTrips->isEmpty()))
+                <p class="database-empty-note">Tarif biaya untuk tahun ajaran aktif belum tersedia.</p>
             @else
-                <form method="POST" action="{{ route('database.bills.store') }}" class="database-form-grid">
+                <form method="POST" action="{{ route('database.bills.store') }}" class="database-form-grid" data-student-bill-form>
                     @csrf
                     <label>Siswa<select name="id_rombel" required>
                         <option value="">Pilih siswa aktif</option>
@@ -1924,13 +1959,35 @@
                             <option value="{{ $roster->id_rombel }}" @selected(old('id_rombel') == $roster->id_rombel)>{{ $roster->nama_lengkap }} · {{ $roster->nama_kelas }} · {{ $roster->kelompok }}</option>
                         @endforeach
                     </select></label>
-                    <label>Jenis tarif<select name="id_jenis_biaya" required>
-                        <option value="">Pilih tarif bulanan</option>
-                        @foreach ($actions['monthlyTariffs'] as $tariff)
-                            <option value="{{ $tariff->id_jenis_biaya }}" @selected(old('id_jenis_biaya') == $tariff->id_jenis_biaya)>{{ $tariff->nama }} · {{ $tariff->kelompok }} · Rp{{ number_format($tariff->nominal, 0, ',', '.') }}</option>
+                    <label>Jenis biaya<select name="id_jenis_biaya" data-bill-type-select required>
+                        <option value="" data-bill-category="">Pilih jenis biaya</option>
+                        @if ($bulananTariffs->isNotEmpty())
+                            <optgroup label="Tagihan Bulanan (SPP)">
+                                @foreach ($bulananTariffs as $tariff)
+                                    <option value="{{ $tariff->id_jenis_biaya }}" data-bill-category="Bulanan" @selected(old('id_jenis_biaya') == $tariff->id_jenis_biaya)>{{ $tariff->nama }} · {{ $tariff->kelompok }} · Rp{{ number_format($tariff->nominal, 0, ',', '.') }}</option>
+                                @endforeach
+                            </optgroup>
+                        @endif
+                        @if ($pendaftaranTariffs->isNotEmpty())
+                            <optgroup label="Tagihan Pendaftaran &amp; Perlengkapan">
+                                @foreach ($pendaftaranTariffs as $tariff)
+                                    <option value="{{ $tariff->id_jenis_biaya }}" data-bill-category="Pendaftaran" @selected(old('id_jenis_biaya') == $tariff->id_jenis_biaya)>{{ $tariff->nama }} · {{ $tariff->kelompok }} · Rp{{ number_format($tariff->nominal, 0, ',', '.') }}</option>
+                                @endforeach
+                            </optgroup>
+                        @endif
+                        @if ($fieldTripFeeType && $pricedFieldTrips->isNotEmpty())
+                            <optgroup label="Tagihan Kegiatan">
+                                <option value="{{ $fieldTripFeeType->id_jenis_biaya }}" data-bill-category="Kegiatan" @selected(old('id_jenis_biaya') == $fieldTripFeeType->id_jenis_biaya)>{{ $fieldTripFeeType->nama }} (Field Trip)</option>
+                            </optgroup>
+                        @endif
+                    </select></label>
+                    <label data-bill-period-field>Periode<input type="month" name="periode" value="{{ old('periode', now('Asia/Jakarta')->format('Y-m')) }}" required></label>
+                    <label data-bill-activity-field hidden>Kegiatan Field Trip<select name="id_kegiatan" disabled>
+                        <option value="">Pilih kegiatan Field Trip</option>
+                        @foreach ($pricedFieldTrips as $activity)
+                            <option value="{{ $activity->id_kegiatan }}" @selected(old('id_kegiatan') == $activity->id_kegiatan)>{{ $activity->nama_kegiatan }} · {{ $activity->tanggal }} · Rp{{ number_format((float) $activity->biaya, 0, ',', '.') }}</option>
                         @endforeach
                     </select></label>
-                    <label>Periode<input type="month" name="periode" value="{{ old('periode', now('Asia/Jakarta')->format('Y-m')) }}" required></label>
                     <label>Jatuh tempo<input type="date" name="jatuh_tempo" value="{{ old('jatuh_tempo', now('Asia/Jakarta')->endOfMonth()->toDateString()) }}" required></label>
                     <div class="database-form-wide"><button class="database-button" type="submit">Buat tagihan siswa</button></div>
                 </form>
@@ -2374,7 +2431,7 @@
         </div>
     </section>
     <section class="database-action-panel">
-        <div class="database-section-heading"><div><h2>Buat akun pengguna</h2><p>Peran akun disimpan sesuai enum pengguna pada database.</p></div></div>
+        <div class="database-section-heading"><div><h2>Buat akun pengguna</h2><p>Peran akun disimpan sesuai hak akses pengguna di sistem.</p></div></div>
         <form method="POST" action="{{ route('admin.users.store') }}" class="database-form-grid">
             @csrf
             <label>Nama<input name="name" maxlength="100" required></label>

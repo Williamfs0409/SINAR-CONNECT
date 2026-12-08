@@ -784,6 +784,53 @@ document.querySelectorAll(
     });
 });
 
+document.querySelectorAll('[data-student-bill-form]').forEach((form) => {
+    const typeSelect = form.querySelector('[data-bill-type-select]');
+    const periodField = form.querySelector('[data-bill-period-field]');
+    const periodInput = periodField?.querySelector('input');
+    const activityField = form.querySelector('[data-bill-activity-field]');
+    const activitySelect = activityField?.querySelector('select');
+
+    if (!typeSelect) {
+        return;
+    }
+
+    const syncBillFields = () => {
+        const selectedOption = typeSelect.options[typeSelect.selectedIndex];
+        const category = selectedOption?.dataset.billCategory || 'Bulanan';
+        const isMonthly = category === 'Bulanan' || category === '';
+        const isActivity = category === 'Kegiatan';
+
+        if (periodField && periodInput) {
+            periodField.hidden = !isMonthly;
+            periodInput.disabled = !isMonthly;
+            periodInput.required = isMonthly;
+        }
+
+        if (activityField && activitySelect) {
+            activityField.hidden = !isActivity;
+            activitySelect.disabled = !isActivity;
+            activitySelect.required = isActivity;
+        }
+    };
+
+    typeSelect.addEventListener('change', syncBillFields);
+    syncBillFields();
+});
+
+document.querySelectorAll('[data-prevent-autofill]').forEach((input) => {
+    const unlock = () => {
+        if (input.hasAttribute('readonly')) {
+            input.removeAttribute('readonly');
+        }
+    };
+
+    input.addEventListener('pointerdown', unlock, { once: true });
+    input.addEventListener('touchstart', unlock, { once: true });
+    input.addEventListener('focus', unlock, { once: true });
+    input.addEventListener('keydown', unlock, { once: true });
+});
+
 document.querySelectorAll('.password-toggle').forEach((passwordToggle) => {
     const passwordInput = document.getElementById(passwordToggle.getAttribute('aria-controls'))
         ?? passwordToggle.closest('.input-wrap, .registration-password-wrap')?.querySelector('input');
