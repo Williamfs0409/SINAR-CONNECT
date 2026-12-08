@@ -1908,6 +1908,34 @@
                 <button class="database-button" type="submit">Buat tagihan</button>
             </form>
 
+            <div class="database-section-heading database-subsection-heading"><div><h2>Buat tagihan lain</h2><p>Tambahkan jenis tagihan baru di luar SPP (misalnya Uang Wisuda, Uang Renang, Uang Seragam, atau kegiatan lainnya), atur nominalnya, lalu terbitkan ke siswa yang dipilih.</p></div></div>
+            @if (! ($actions['activeSchoolYear'] ?? null))
+                <p class="database-empty-note">Tahun ajaran aktif belum tersedia.</p>
+            @else
+                <form method="POST" action="{{ route('database.bills.custom') }}" class="database-form-grid">
+                    @csrf
+                    <label>Nama tagihan<input type="text" name="nama_tagihan" maxlength="60" value="{{ old('nama_tagihan') }}" placeholder="Contoh: Uang Wisuda / Uang Renang" required></label>
+                    <label>Nominal (Rp)<input type="number" name="nominal" min="0.01" step="0.01" value="{{ old('nominal') }}" placeholder="Contoh: 150000" required></label>
+                    <label>Sasaran siswa<select name="sasaran" required>
+                        <option value="all" @selected(old('sasaran', 'all') === 'all')>Semua siswa aktif</option>
+                        <optgroup label="Per Kelompok">
+                            <option value="kelompok:KB" @selected(old('sasaran') === 'kelompok:KB')>Semua siswa KB</option>
+                            <option value="kelompok:TK A" @selected(old('sasaran') === 'kelompok:TK A')>Semua siswa TK A</option>
+                            <option value="kelompok:TK B" @selected(old('sasaran') === 'kelompok:TK B')>Semua siswa TK B</option>
+                        </optgroup>
+                        @if (($actions['billClasses'] ?? collect())->isNotEmpty())
+                            <optgroup label="Per Kelas">
+                                @foreach ($actions['billClasses'] as $billClass)
+                                    <option value="kelas:{{ $billClass->id_kelas }}" @selected(old('sasaran') === 'kelas:'.$billClass->id_kelas)>Kelas {{ $billClass->nama_kelas }} ({{ $billClass->kelompok }})</option>
+                                @endforeach
+                            </optgroup>
+                        @endif
+                    </select></label>
+                    <label>Jatuh tempo<input type="date" name="jatuh_tempo" value="{{ old('jatuh_tempo', now('Asia/Jakarta')->endOfMonth()->toDateString()) }}" required></label>
+                    <div class="database-form-wide"><button class="database-button" type="submit">Buat tagihan lain</button></div>
+                </form>
+            @endif
+
             @php
                 $allFieldTrips = collect($actions['fieldTrips'] ?? []);
                 $firstFieldTrip = $allFieldTrips->first();

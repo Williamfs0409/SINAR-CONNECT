@@ -246,6 +246,8 @@ Route::middleware(['auth', EnsurePasswordChange::class, SetAuditUserContext::cla
         ->name('database.savings.transfer.proof');
     Route::post('/dashboard/tagihan/spp', [SchoolFeatureController::class, 'generateMonthlyBills'])
         ->name('database.bills.generate');
+    Route::post('/dashboard/tagihan/lainnya', [SchoolFeatureController::class, 'createCustomBills'])
+        ->name('database.bills.custom');
     Route::post('/dashboard/tagihan/siswa', [SchoolFeatureController::class, 'createStudentBill'])
         ->name('database.bills.store');
     Route::patch('/dashboard/tagihan/{bill}', [SchoolFeatureController::class, 'updateStudentBill'])

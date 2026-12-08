@@ -1954,6 +1954,14 @@ class SchoolDataController extends Controller
                         'r.id_rombel', 's.nama_lengkap', 'k.nama_kelas', 'k.kelompok',
                     ])
                 : collect();
+            $data['billClasses'] = $schoolYear
+                ? DB::table('kelas')
+                    ->where('id_tahun_ajaran', $schoolYear->id_tahun_ajaran)
+                    ->where('nama_kelas', '<>', 'Belum Ditentukan')
+                    ->orderBy('kelompok')
+                    ->orderBy('nama_kelas')
+                    ->get(['id_kelas', 'nama_kelas', 'kelompok'])
+                : collect();
             $data['billTariffs'] = $schoolYear
                 ? DB::table('tarif as tf')
                     ->join('jenis_biaya as jb', 'jb.id_jenis_biaya', '=', 'tf.id_jenis_biaya')

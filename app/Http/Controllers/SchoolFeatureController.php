@@ -2840,6 +2840,133 @@ class SchoolFeatureController extends Controller
         return back()->with('status', $created.' tagihan SPP baru berhasil dibuat.');
     }
 
+    public function createCustomBills(Request $request): RedirectResponse
+    {
+        $this->userFor(['admin']);
+        $data = $request->validate([
+            'nama_tagihan' => ['required', 'string', 'max:60'],
+            'nominal' => ['required', 'numeric', 'min:0.01'],
+            'sasaran' => ['required', 'string', 'max:40'],
+            'jatuh_tempo' => ['required', 'date'],
+        ], [
+            'nama_tagihan.required' => 'Nama tagihan wajib diisi.',
+            'nama_tagihan.max' => 'Nama tagihan maksimal 60 karakter.',
+            'nominal.required' => 'Nominal tagihan wajib diisi.',
+            'nominal.min' => 'Nominal tagihan harus lebih dari 0.',
+        ]);
+
+        $schoolYear = DB::table('tahun_ajaran')->where('is_aktif', true)->first();
+        abort_unless($schoolYear !== null, 503, 'Tahun ajaran aktif belum tersedia.');
+
+        $billName = trim(preg_replace('/\s+/', ' ', (string) $data['nama_tagihan']));
+        if ($billName === '') {
+            throw ValidationException::withMessages([
+                'nama_tagihan' => 'Nama tagihan wajib diisi.',
+            ]);
+        }
+
+        $target = (string) $data['sasaran'];
+        $hasActivityColumn = Schema::hasColumn('tagihan', 'id_kegiatan');
+
+        $created = DB::transaction(function () use ($billName, $data, $target, $schoolYear, $hasActivityColumn): int {
+            $existingFee = DB::table('jenis_biaya')
+                ->whereRaw('LOWER(nama) = ?', [mb_strtolower($billName)])
+                ->first(['id_jenis_biaya', 'nama', 'kategori']);
+
+            if ($existingFee) {
+                if (($existingFee->kategori ?? '') !== 'Pendaftaran') {
+                    throw ValidationException::withMessages([
+                        'nama_tagihan' => 'Nama biaya "'.$existingFee->nama.'" sudah terdaftar sebagai tagihan '.$existingFee->kategori.'. Gunakan form '.$existingFee->kategori.' atau nama tagihan lain.',
+                    ]);
+                }
+                $feeTypeId = (int) $existingFee->id_jenis_biaya;
+            } else {
+                $feeTypeId = (int) DB::table('jenis_biaya')->insertGetId([
+                    'nama' => $billName,
+                    'kategori' => 'Pendaftaran',
+                ]);
+            }
+
+            $rosterQuery = DB::table('rombel_siswa as r')
+                ->join('kelas as k', 'k.id_kelas', '=', 'r.id_kelas')
+                ->where('r.status', 'Aktif')
+                ->where('k.id_tahun_ajaran', $schoolYear->id_tahun_ajaran)
+                ->where('k.nama_kelas', '<>', 'Belum Ditentukan');
+
+            if (str_starts_with($target, 'kelompok:')) {
+                $group = substr($target, strlen('kelompok:'));
+                $rosterQuery->where('k.kelompok', $group);
+            } elseif (str_starts_with($target, 'kelas:')) {
+                $classId = (int) substr($target, strlen('kelas:'));
+                $rosterQuery->where('k.id_kelas', $classId);
+            } elseif ($target !== 'all') {
+                throw ValidationException::withMessages([
+                    'sasaran' => 'Sasaran siswa tidak valid.',
+                ]);
+            }
+
+            $rosters = $rosterQuery->get(['r.id_rombel', 'k.kelompok']);
+            if ($rosters->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'sasaran' => 'Tidak ada siswa aktif pada sasaran yang dipilih.',
+                ]);
+            }
+
+            if (Schema::hasTable('tarif')) {
+                foreach ($rosters->pluck('kelompok')->unique() as $group) {
+                    $tariffExists = DB::table('tarif')
+                        ->where('id_tahun_ajaran', $schoolYear->id_tahun_ajaran)
+                        ->where('kelompok', $group)
+                        ->where('id_jenis_biaya', $feeTypeId)
+                        ->exists();
+                    if (! $tariffExists) {
+                        DB::table('tarif')->insert([
+                            'id_tahun_ajaran' => $schoolYear->id_tahun_ajaran,
+                            'kelompok' => $group,
+                            'id_jenis_biaya' => $feeTypeId,
+                            'nominal' => $data['nominal'],
+                            'created_at' => now(),
+                        ]);
+                    }
+                }
+            }
+
+            $count = 0;
+            foreach ($rosters as $roster) {
+                $dupQuery = DB::table('tagihan')
+                    ->where('id_rombel', $roster->id_rombel)
+                    ->where('id_jenis_biaya', $feeTypeId)
+                    ->whereNull('periode');
+                if ($hasActivityColumn) {
+                    $dupQuery->whereNull('id_kegiatan');
+                }
+                if ($dupQuery->exists()) {
+                    continue;
+                }
+
+                $payload = [
+                    'id_rombel' => $roster->id_rombel,
+                    'id_jenis_biaya' => $feeTypeId,
+                    'periode' => null,
+                    'nominal' => $data['nominal'],
+                    'diskon' => 0,
+                    'jatuh_tempo' => $data['jatuh_tempo'],
+                    'created_at' => now(),
+                ];
+                if ($hasActivityColumn) {
+                    $payload['id_kegiatan'] = null;
+                }
+
+                DB::table('tagihan')->insert($payload);
+                $count++;
+            }
+
+            return $count;
+        });
+
+        return back()->with('status', $created.' tagihan '.$billName.' baru berhasil dibuat.');
+    }
+
     public function createStudentBill(Request $request): RedirectResponse
     {
         $this->userFor(['admin']);
