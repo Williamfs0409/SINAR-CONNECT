@@ -2760,6 +2760,62 @@ class SchoolFeatureController extends Controller
         return $this->privateFileResponse($deposit->bukti_transfer);
     }
 
+    public function adjustSavingsBalance(Request $request, int $studentId): RedirectResponse
+    {
+        $user = $this->userFor(['admin']);
+        $data = $request->validate([
+            'saldo_baru' => ['required', 'numeric', 'min:0'],
+            'keterangan' => ['nullable', 'string', 'max:200'],
+        ], [
+            'saldo_baru.required' => 'Saldo baru wajib diisi.',
+            'saldo_baru.numeric' => 'Saldo baru harus berupa angka.',
+            'saldo_baru.min' => 'Saldo baru tidak boleh kurang dari 0.',
+        ]);
+
+        $changed = DB::transaction(function () use ($studentId, $data, $user): bool {
+            $student = DB::table('siswa')
+                ->where('id_siswa', $studentId)
+                ->lockForUpdate()
+                ->first(['id_siswa', 'nama_lengkap']);
+            abort_unless($student !== null, 404);
+
+            $currentBalance = (float) DB::table('transaksi_tabungan')
+                ->where('id_siswa', $studentId)
+                ->selectRaw("COALESCE(SUM(CASE WHEN jenis = 'Setor' THEN jumlah ELSE -jumlah END), 0) as saldo")
+                ->value('saldo');
+
+            $targetBalance = round((float) $data['saldo_baru'], 2);
+            $diff = round($targetBalance - $currentBalance, 2);
+
+            if (abs($diff) < 0.01) {
+                return false;
+            }
+
+            $note = trim((string) ($data['keterangan'] ?? ''));
+            $roleLabel = $user->role === 'principal' ? 'Kepala Sekolah' : 'Admin';
+            $keterangan = $note !== ''
+                ? 'Koreksi saldo: '.$note
+                : 'Koreksi saldo tabungan oleh '.$roleLabel;
+
+            DB::table('transaksi_tabungan')->insert([
+                'id_siswa' => $studentId,
+                'jenis' => $diff > 0 ? 'Setor' : 'Tarik',
+                'jumlah' => abs($diff),
+                'metode' => 'Tunai',
+                'tanggal' => now('Asia/Jakarta'),
+                'keterangan' => mb_substr($keterangan, 0, 255),
+                'id_user_pencatat' => $user->id_user,
+                'created_at' => now(),
+            ]);
+
+            return true;
+        });
+
+        return back()->with('status', $changed
+            ? 'Saldo tabungan siswa berhasil diperbarui.'
+            : 'Saldo tabungan tidak berubah karena nilainya sudah sama.');
+    }
+
     public function generateMonthlyBills(Request $request): RedirectResponse
     {
         $this->userFor(['admin']);

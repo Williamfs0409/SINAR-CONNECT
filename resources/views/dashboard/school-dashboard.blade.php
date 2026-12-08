@@ -851,6 +851,20 @@
                                                             <a class="database-icon-button" href="{{ route('database.savings.print', ['student' => data_get($record, 'id_siswa')]) }}" target="_blank" rel="noopener" aria-label="Cetak Buku Tabungan {{ data_get($record, 'nama_lengkap') }}" title="Cetak / PDF Buku Tabungan">
                                                                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
                                                             </a>
+                                                            @if (in_array($role, ['admin', 'principal'], true))
+                                                                <details class="database-row-editor">
+                                                                    <summary class="database-icon-button" aria-label="Edit saldo tabungan {{ data_get($record, 'nama_lengkap') }}" title="Edit saldo tabungan">
+                                                                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
+                                                                    </summary>
+                                                                    <form method="POST" action="{{ route('database.savings.balance.update', ['student' => data_get($record, 'id_siswa')]) }}" class="database-row-editor-form">
+                                                                        @csrf
+                                                                        @method('PATCH')
+                                                                        <label>Saldo baru (Rp)<input type="number" name="saldo_baru" min="0" step="1" value="{{ (int) round((float) data_get($record, 'saldo', 0)) }}" required></label>
+                                                                        <label>Keterangan koreksi<input type="text" name="keterangan" maxlength="200" placeholder="Opsional: alasan penyesuaian saldo"></label>
+                                                                        <button class="database-button database-button-secondary" type="submit">Simpan saldo</button>
+                                                                    </form>
+                                                                </details>
+                                                            @endif
                                                         </div>
                                                     @elseif ($section === 'pembayaran' && data_get($record, 'id_pembayaran'))
                                                         <div class="database-row-actions">

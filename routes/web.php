@@ -240,6 +240,8 @@ Route::middleware(['auth', EnsurePasswordChange::class, SetAuditUserContext::cla
         ->name('database.savings.destroy');
     Route::post('/dashboard/pembayaran/tabungan', [SchoolFeatureController::class, 'storeParentSavingsTransfer'])
         ->name('database.savings.transfer.store');
+    Route::patch('/dashboard/saldo-tabungan/{student}', [SchoolFeatureController::class, 'adjustSavingsBalance'])
+        ->name('database.savings.balance.update');
     Route::patch('/dashboard/pembayaran/tabungan/{deposit}/verifikasi', [SchoolFeatureController::class, 'reviewSavingsTransfer'])
         ->name('database.savings.transfer.review');
     Route::get('/dashboard/pembayaran/tabungan/{deposit}/bukti', [SchoolFeatureController::class, 'savingsTransferProof'])
