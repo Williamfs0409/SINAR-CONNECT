@@ -784,18 +784,72 @@ document.querySelectorAll(
     });
 });
 
+document.querySelectorAll('[data-field-trip-billing-form]').forEach((form) => {
+    const select = form.querySelector('[data-ft-select]');
+    const costInput = form.querySelector('[data-ft-cost-input]');
+    const methodInput = form.querySelector('[data-ft-method]');
+    const metaEl = form.querySelector('[data-ft-meta]');
+    const saveBtn = form.querySelector('[data-ft-save-btn]');
+    const generateBtn = form.querySelector('[data-ft-generate-btn]');
+
+    if (!select || !costInput || !methodInput) {
+        return;
+    }
+
+    const syncSelectedActivity = () => {
+        const option = select.options[select.selectedIndex];
+        if (!option) {
+            return;
+        }
+        const billsCount = Number(option.dataset.billsCount || 0);
+        const cost = option.dataset.cost || '';
+        const locked = billsCount > 0;
+
+        costInput.value = cost;
+        costInput.readOnly = locked;
+        if (saveBtn) {
+            saveBtn.hidden = locked;
+        }
+        if (metaEl) {
+            metaEl.textContent = locked
+                ? `${option.dataset.meta || ''} (biaya terkunci setelah tagihan diterbitkan)`
+                : (option.dataset.meta || '');
+        }
+    };
+
+    select.addEventListener('change', syncSelectedActivity);
+    syncSelectedActivity();
+
+    saveBtn?.addEventListener('click', () => {
+        const option = select.options[select.selectedIndex];
+        if (option?.dataset.costUrl) {
+            form.action = option.dataset.costUrl;
+            methodInput.value = 'PATCH';
+        }
+    });
+
+    generateBtn?.addEventListener('click', () => {
+        const option = select.options[select.selectedIndex];
+        if (option?.dataset.generateUrl) {
+            form.action = option.dataset.generateUrl;
+            methodInput.value = 'POST';
+        }
+    });
+});
+
 document.querySelectorAll('[data-student-bill-form]').forEach((form) => {
     const typeSelect = form.querySelector('[data-bill-type-select]');
     const periodField = form.querySelector('[data-bill-period-field]');
     const periodInput = periodField?.querySelector('input');
     const activityField = form.querySelector('[data-bill-activity-field]');
     const activitySelect = activityField?.querySelector('select');
+    const nominalInput = form.querySelector('[data-bill-nominal-input]');
 
     if (!typeSelect) {
         return;
     }
 
-    const syncBillFields = () => {
+    const syncBillFields = (updateNominal = false) => {
         const selectedOption = typeSelect.options[typeSelect.selectedIndex];
         const category = selectedOption?.dataset.billCategory || 'Bulanan';
         const isMonthly = category === 'Bulanan' || category === '';
@@ -812,10 +866,25 @@ document.querySelectorAll('[data-student-bill-form]').forEach((form) => {
             activitySelect.disabled = !isActivity;
             activitySelect.required = isActivity;
         }
+
+        if (updateNominal && nominalInput) {
+            if (isActivity && activitySelect) {
+                const actOption = activitySelect.options[activitySelect.selectedIndex];
+                nominalInput.value = actOption?.dataset.activityCost || '';
+            } else {
+                nominalInput.value = selectedOption?.dataset.billNominal || '';
+            }
+        }
     };
 
-    typeSelect.addEventListener('change', syncBillFields);
-    syncBillFields();
+    typeSelect.addEventListener('change', () => syncBillFields(true));
+    activitySelect?.addEventListener('change', () => {
+        if (nominalInput) {
+            const actOption = activitySelect.options[activitySelect.selectedIndex];
+            nominalInput.value = actOption?.dataset.activityCost || '';
+        }
+    });
+    syncBillFields(nominalInput ? nominalInput.value === '' : false);
 });
 
 document.querySelectorAll('[data-prevent-autofill]').forEach((input) => {

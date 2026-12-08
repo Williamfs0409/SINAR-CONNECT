@@ -1941,7 +1941,7 @@ class SchoolFeatureController extends Controller
         return back()->with('status', 'Biaya Field Trip berhasil disimpan.');
     }
 
-    public function generateActivityBills(int $activityId): RedirectResponse
+    public function generateActivityBills(Request $request, int $activityId): RedirectResponse
     {
         $this->userFor(['admin']);
         $activity = DB::table('kegiatan')->where('id_kegiatan', $activityId)->first();
@@ -1952,6 +1952,21 @@ class SchoolFeatureController extends Controller
                 'activity' => 'Tagihan kegiatan hanya dapat dibuat untuk Field Trip.',
             ]);
         }
+
+        if ($request->filled('biaya')) {
+            $costData = $request->validate([
+                'biaya' => ['required', 'numeric', 'min:0.01'],
+            ]);
+            $hasBills = DB::table('tagihan')->where('id_kegiatan', $activityId)->exists();
+            if (! $hasBills) {
+                DB::table('kegiatan')->where('id_kegiatan', $activityId)->update([
+                    'biaya' => $costData['biaya'],
+                    'updated_at' => now(),
+                ]);
+                $activity->biaya = $costData['biaya'];
+            }
+        }
+
         if ($activity->biaya === null || (float) $activity->biaya <= 0) {
             throw ValidationException::withMessages([
                 'activity' => 'Tetapkan biaya Field Trip sebelum menerbitkan tagihan.',
@@ -2833,6 +2848,7 @@ class SchoolFeatureController extends Controller
             'id_jenis_biaya' => ['required', 'integer', Rule::exists('jenis_biaya', 'id_jenis_biaya')],
             'periode' => ['nullable', 'date_format:Y-m'],
             'id_kegiatan' => ['nullable', 'integer'],
+            'nominal' => ['nullable', 'numeric', 'min:0.01'],
             'jatuh_tempo' => ['required', 'date'],
         ]);
 
@@ -2898,9 +2914,11 @@ class SchoolFeatureController extends Controller
                 $activity = DB::table('kegiatan')
                     ->where('id_kegiatan', $data['id_kegiatan'])
                     ->first(['id_kegiatan', 'nama_kegiatan', 'biaya']);
-                if (! $activity || $activity->biaya === null || (float) $activity->biaya <= 0) {
+                $customNominal = isset($data['nominal']) && $data['nominal'] !== '' ? (float) $data['nominal'] : null;
+                $resolvedActivityCost = $customNominal ?? ($activity && $activity->biaya !== null ? (float) $activity->biaya : 0.0);
+                if (! $activity || $resolvedActivityCost <= 0) {
                     throw ValidationException::withMessages([
-                        'id_kegiatan' => 'Kegiatan belum memiliki biaya yang valid.',
+                        'nominal' => 'Isi nominal biaya atau tetapkan biaya kegiatan terlebih dahulu.',
                     ]);
                 }
 
@@ -2915,7 +2933,7 @@ class SchoolFeatureController extends Controller
                     ]);
                 }
 
-                $nominal = (float) $activity->biaya;
+                $nominal = $resolvedActivityCost;
                 $activityId = (int) $activity->id_kegiatan;
             } else {
                 $tariff = DB::table('tarif as tf')
@@ -2924,7 +2942,8 @@ class SchoolFeatureController extends Controller
                     ->where('tf.kelompok', $roster->kelompok)
                     ->first(['tf.id_jenis_biaya', 'tf.nominal']);
 
-                if (! $tariff) {
+                $customNominal = isset($data['nominal']) && $data['nominal'] !== '' ? (float) $data['nominal'] : null;
+                if (! $tariff && $customNominal === null) {
                     throw ValidationException::withMessages([
                         'id_jenis_biaya' => 'Tarif tidak sesuai dengan kelompok siswa ('.$roster->kelompok.') pada tahun ajaran aktif.',
                     ]);
@@ -2951,7 +2970,7 @@ class SchoolFeatureController extends Controller
                     ]);
                 }
 
-                $nominal = (float) $tariff->nominal;
+                $nominal = $customNominal ?? (float) $tariff->nominal;
                 if ($category === 'Bulanan') {
                     $discount = $this->calculateRosterDiscount(
                         $roster->id_diskon ?? null,
