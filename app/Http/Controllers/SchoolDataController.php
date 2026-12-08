@@ -248,6 +248,7 @@ class SchoolDataController extends Controller
             'columns' => [
                 'nama_lengkap' => 'Nama siswa',
                 'nama_kelas' => 'Kelas',
+                'rincian_tunggakan' => 'Rincian tunggakan',
                 'jumlah_tagihan_menunggak' => 'Tagihan belum lunas',
                 'total_tunggakan' => 'Total tunggakan',
                 'jatuh_tempo_tertua' => 'Jatuh tempo tertua',
@@ -2478,12 +2479,70 @@ class SchoolDataController extends Controller
                 });
         }
 
-        return $query->paginate(30)->withQueryString();
+        $paginator = $query->paginate(30)->withQueryString();
+
+        if (($module['view'] ?? null) === 'v_tunggakan' && $this->hasTableOrView('v_tagihan_detail')) {
+            $studentIds = $paginator->getCollection()
+                ->pluck('id_siswa')
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+
+            if ($studentIds !== []) {
+                $today = now('Asia/Jakarta')->toDateString();
+                $overdueQuery = DB::table('v_tagihan_detail as v')
+                    ->whereIn('v.id_siswa', $studentIds)
+                    ->where('v.sisa', '>', 0)
+                    ->where('v.jatuh_tempo', '<', $today)
+                    ->orderBy('v.jatuh_tempo')
+                    ->orderBy('v.id_tagihan');
+
+                $hasActivityJoin = Schema::hasTable('tagihan')
+                    && Schema::hasTable('kegiatan')
+                    && Schema::hasColumn('tagihan', 'id_kegiatan');
+
+                if ($hasActivityJoin) {
+                    $overdueQuery
+                        ->leftJoin('tagihan as tg', 'tg.id_tagihan', '=', 'v.id_tagihan')
+                        ->leftJoin('kegiatan as kg', 'kg.id_kegiatan', '=', 'tg.id_kegiatan');
+                }
+
+                $selectCols = ['v.id_siswa', 'v.jenis_biaya', 'v.periode', 'v.sisa', 'v.jatuh_tempo'];
+                if ($hasActivityJoin) {
+                    $selectCols[] = 'kg.nama_kegiatan';
+                }
+
+                $overdueByStudent = $overdueQuery->get($selectCols)->groupBy('id_siswa');
+
+                foreach ($paginator->getCollection() as $row) {
+                    $items = $overdueByStudent->get($row->id_siswa, collect());
+                    $row->rincian_tunggakan = $items->map(function (object $item): string {
+                        $label = (string) ($item->jenis_biaya ?? 'Tagihan');
+                        if (! empty($item->nama_kegiatan)) {
+                            $label .= ' · '.$item->nama_kegiatan;
+                        } elseif (! empty($item->periode)) {
+                            $label .= ' ('.date('M Y', strtotime((string) $item->periode)).')';
+                        }
+                        $amount = 'Rp '.number_format((float) $item->sisa, 0, ',', '.');
+
+                        return $label.' — '.$amount.' (JT '.$item->jatuh_tempo.')';
+                    })->implode("\n");
+                }
+            }
+        }
+
+        return $paginator;
     }
 
     private function viewQuery(array $module, array $scope, string $role): Builder
     {
         $columns = array_keys($module['columns']);
+        $isArrearsView = ($module['view'] ?? null) === 'v_tunggakan';
+        if ($isArrearsView) {
+            $columns = array_values(array_diff($columns, ['rincian_tunggakan']));
+            $columns[] = 'id_siswa';
+        }
         if (isset($module['key'])) {
             $columns[] = $module['key'];
         }
@@ -2494,7 +2553,11 @@ class SchoolDataController extends Controller
         if (($module['view'] ?? null) === 'v_tagihan_detail') {
             $columns[] = 'id_siswa';
         }
-        $query = DB::table($module['view'])->select(array_unique($columns));
+        $selectColumns = array_unique($columns);
+        if ($isArrearsView) {
+            $selectColumns[] = DB::raw("'' as rincian_tunggakan");
+        }
+        $query = DB::table($module['view'])->select($selectColumns);
 
         if (($module['view'] ?? null) === 'v_tagihan_detail' && Schema::hasTable('tagihan')) {
             $query->selectSub(

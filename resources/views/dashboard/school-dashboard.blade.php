@@ -534,6 +534,8 @@
                                                         </strong>
                                                     @elseif ($field === 'persen_hadir' && is_numeric($cellValue))
                                                         <strong>{{ number_format((float) $cellValue, 1, ',', '.') }}%</strong>
+                                                    @elseif ($field === 'rincian_tunggakan' && is_string($cellValue) && trim($cellValue) !== '')
+                                                        <div style="white-space: pre-line; line-height: 1.5;">{{ $cellValue }}</div>
                                                     @elseif (in_array($field, $badgeFields, true) && is_string($cellValue) && trim($cellValue) !== '')
                                                         @php
                                                             $trimmedVal = trim($cellValue);
